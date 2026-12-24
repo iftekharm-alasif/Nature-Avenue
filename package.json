@@ -9,10 +9,12 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@better-auth/mongo-adapter": "^1.7.32",
     "@tailwindcss/postcss": "^4.3.5",
     "better-auth": "^1.7.32",
     "framer-motion": "^15.0.3",
     "lucide-react": "^1.96.0",
+    "mongodb": "^7.10.1",
     "next": "16.5.3",
     "postcss": "^8.5.35",
     "react": "19.3.1",

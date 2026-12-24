@@ -1,15 +1,18 @@
-
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Leaf, Loader2, LockKeyhole, Mail } from "lucide-react";
-// import { authClient } from "@/lib/auth-client";
+import { authClient } from "@/lib/auth-client";
 
 export default function LoginPage() {
   const router = useRouter();
+  const [currentYear, setCurrentYear] = useState<number | null>(null);
 
+  useEffect(() => {
+    setCurrentYear(new Date().getFullYear());
+  }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -20,7 +23,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
 
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       setError("Please enter your email and password.");
       return;
     }
@@ -29,7 +32,7 @@ export default function LoginPage() {
       setLoading(true);
 
       const { error: loginError } = await authClient.signIn.email({
-        email,
+        email: email.trim(),
         password,
       });
 
@@ -38,9 +41,11 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/");
+      // Login successful
+      router.replace("/");
       router.refresh();
-    } catch {
+    } catch (err) {
+      console.error("Login error:", err);
       setError("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
@@ -50,7 +55,6 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-[#FAF8F2] px-4 py-12">
       <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-xl shadow-[#1B4332]/10 md:grid-cols-2">
-
         {/* Left Side */}
         <div className="relative hidden min-h-[600px] flex-col justify-between overflow-hidden bg-[#1B4332] p-10 text-white md:flex">
           <div className="absolute inset-0 bg-gradient-to-br from-[#1B4332] via-[#285C45] to-[#102D20]" />
@@ -74,20 +78,19 @@ export default function LoginPage() {
             </h1>
 
             <p className="mt-5 max-w-sm text-sm leading-7 text-white/75">
-              Sign in to discover fresh groceries, explore great deals and
-              enjoy convenient shopping with Nature Avenue.
+              Sign in to discover fresh groceries, explore great deals and enjoy
+              convenient shopping with Nature Avenue.
             </p>
           </div>
 
           <p className="relative z-10 text-xs text-white/50">
-            © {new Date().getFullYear()} Nature Avenue. All rights reserved.
+            © {currentYear ?? "2026"} Nature Avenue. All rights reserved.
           </p>
         </div>
 
         {/* Right Side */}
         <div className="flex items-center justify-center p-7 sm:p-12">
           <div className="w-full max-w-md">
-
             <div className="mb-8">
               <div className="mb-5 flex items-center gap-2 md:hidden">
                 <Leaf className="text-[#1B4332]" size={25} />
@@ -110,7 +113,6 @@ export default function LoginPage() {
             </div>
 
             <form onSubmit={handleLogin} className="space-y-5">
-
               {/* Email */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
@@ -128,6 +130,7 @@ export default function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email"
+                    autoComplete="email"
                     required
                     className="w-full rounded-xl border border-[#E8E5DC] bg-[#FAF8F2]/60 py-3.5 pl-11 pr-4 text-sm text-[#26352B] outline-none transition focus:border-[#1B4332] focus:ring-2 focus:ring-[#1B4332]/10"
                   />
@@ -151,6 +154,7 @@ export default function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
+                    autoComplete="current-password"
                     required
                     className="w-full rounded-xl border border-[#E8E5DC] bg-[#FAF8F2]/60 py-3.5 pl-11 pr-12 text-sm text-[#26352B] outline-none transition focus:border-[#1B4332] focus:ring-2 focus:ring-[#1B4332]/10"
                   />
@@ -166,6 +170,7 @@ export default function LoginPage() {
                 </div>
               </div>
 
+              {/* Forgot Password */}
               <div className="flex justify-end">
                 <Link
                   href="/forgot-password"
@@ -175,12 +180,17 @@ export default function LoginPage() {
                 </Link>
               </div>
 
+              {/* Error */}
               {error && (
-                <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
+                <p
+                  role="alert"
+                  className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600"
+                >
                   {error}
                 </p>
               )}
 
+              {/* Login Button */}
               <button
                 type="submit"
                 disabled={loading}
@@ -198,7 +208,7 @@ export default function LoginPage() {
             </form>
 
             <p className="mt-8 text-center text-sm text-[#788276]">
-              Dont have an account?{" "}
+              Don&apos;t have an account?{" "}
               <Link
                 href="/register"
                 className="font-bold text-[#1B4332] hover:text-[#A3B18A]"
@@ -206,7 +216,6 @@ export default function LoginPage() {
                 Create Account
               </Link>
             </p>
-
           </div>
         </div>
       </div>

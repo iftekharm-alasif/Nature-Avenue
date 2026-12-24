@@ -16,7 +16,7 @@ import {
   ShoppingBag,
   Store,
 } from "lucide-react";
-// import { authClient } from "@/lib/auth-client";
+import { authClient } from "@/lib/auth-client";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -32,10 +32,13 @@ export default function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
     setError("");
+    setSuccess("");
 
     if (password.length < 6) {
       setError("Password must be at least 6 characters long.");
@@ -61,20 +64,28 @@ export default function RegisterPage() {
       setLoading(true);
 
       const { error: registerError } = await authClient.signUp.email({
-        name,
-        email,
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
         password,
         image: image.trim() || undefined,
         role,
       });
 
       if (registerError) {
-        setError(registerError.message || "Registration failed.");
+        setError(
+          registerError.message || "Registration failed. Please try again."
+        );
         return;
       }
 
-      router.push("/login");
-    } catch {
+      setSuccess("Account created successfully! Redirecting to login...");
+
+      setTimeout(() => {
+        router.push("/login");
+        router.refresh();
+      }, 1500);
+    } catch (err) {
+      console.error("Registration error:", err);
       setError("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
@@ -121,7 +132,6 @@ export default function RegisterPage() {
                 <div className="rounded-full bg-white/10 p-3">
                   <ShoppingBag size={20} className="text-[#C5A46D]" />
                 </div>
-
                 <div>
                   <p className="text-sm font-semibold">For Customers</p>
                   <p className="text-xs text-white/60">
@@ -134,7 +144,6 @@ export default function RegisterPage() {
                 <div className="rounded-full bg-white/10 p-3">
                   <Store size={20} className="text-[#C5A46D]" />
                 </div>
-
                 <div>
                   <p className="text-sm font-semibold">For Store Managers</p>
                   <p className="text-xs text-white/60">
@@ -182,19 +191,18 @@ export default function RegisterPage() {
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
                   Full Name
                 </label>
-
                 <div className="relative">
                   <UserRound
                     size={18}
                     className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A9878]"
                   />
-
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Enter your full name"
                     required
+                    autoComplete="name"
                     className={inputClass}
                   />
                 </div>
@@ -205,19 +213,18 @@ export default function RegisterPage() {
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
                   Email Address
                 </label>
-
                 <div className="relative">
                   <Mail
                     size={18}
                     className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A9878]"
                   />
-
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email"
                     required
+                    autoComplete="email"
                     className={inputClass}
                   />
                 </div>
@@ -231,13 +238,11 @@ export default function RegisterPage() {
                     (Optional)
                   </span>
                 </label>
-
                 <div className="relative">
                   <ImageIcon
                     size={18}
                     className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A9878]"
                   />
-
                   <input
                     type="url"
                     value={image}
@@ -288,36 +293,29 @@ export default function RegisterPage() {
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
                   Password
                 </label>
-
                 <div className="relative">
                   <LockKeyhole
                     size={18}
                     className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A9878]"
                   />
-
                   <input
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Create a password"
                     required
+                    autoComplete="new-password"
                     className={passwordInputClass}
                   />
-
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label="Toggle password visibility"
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A9878]"
                   >
-                    {showPassword ? (
-                      <EyeOff size={18} />
-                    ) : (
-                      <Eye size={18} />
-                    )}
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
-
                 <p className="mt-1.5 text-[11px] text-[#8A9878]">
                   At least 6 characters, including uppercase and lowercase
                   letters.
@@ -329,22 +327,20 @@ export default function RegisterPage() {
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
                   Confirm Password
                 </label>
-
                 <div className="relative">
                   <LockKeyhole
                     size={18}
                     className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A9878]"
                   />
-
                   <input
                     type={showConfirmPassword ? "text" : "password"}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Confirm your password"
                     required
+                    autoComplete="new-password"
                     className={passwordInputClass}
                   />
-
                   <button
                     type="button"
                     onClick={() =>
@@ -369,6 +365,16 @@ export default function RegisterPage() {
                   className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600"
                 >
                   {error}
+                </p>
+              )}
+
+              {/* Success Message */}
+              {success && (
+                <p
+                  role="status"
+                  className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700"
+                >
+                  {success}
                 </p>
               )}
 
@@ -398,7 +404,6 @@ export default function RegisterPage() {
                 Login
               </Link>
             </p>
-
           </div>
         </div>
       </div>

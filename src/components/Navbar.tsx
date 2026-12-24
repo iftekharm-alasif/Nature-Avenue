@@ -3,12 +3,31 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
-import { usePathname } from "next/navigation";
-import { ShoppingBasket, Search, Menu, X, ArrowRight } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  ShoppingBasket,
+  Search,
+  Menu,
+  X,
+  ArrowRight,
+  UserRound,
+  LogOut,
+  LayoutDashboard,
+  ChevronDown,
+} from "lucide-react";
+import { authClient } from "@/lib/auth-client";
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
   const pathname = usePathname();
+  const router = useRouter();
+
+  // Better Auth Session
+  const { data: session, isPending } = authClient.useSession();
+
+  const user = session?.user;
 
   const navLinks = [
     { name: "Home", href: "/" },
@@ -18,19 +37,112 @@ const Navbar = () => {
 
   const isActive = (href: string) => pathname === href;
 
+  // Logout
+  const handleLogout = async () => {
+    try {
+      await authClient.signOut();
+
+      setProfileOpen(false);
+      setIsOpen(false);
+
+      router.replace("/");
+      router.refresh();
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
+
+  // Profile Dropdown
+  const ProfileDropdown = () => (
+    <div className="relative">
+      <button
+        onClick={() => setProfileOpen(!profileOpen)}
+        className="flex items-center gap-2 rounded-full border border-[#E8E5DC] bg-white p-1.5 pr-3 transition hover:border-[#A3B18A]"
+        aria-label="User profile menu"
+        aria-expanded={profileOpen}
+      >
+        {user?.image ? (
+          <Image
+            src={user.image}
+            alt={user.name || "User"}
+            width={36}
+            height={36}
+            unoptimized
+            className="h-9 w-9 rounded-full object-cover"
+          />
+        ) : (
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#EAEDE3] text-sm font-bold text-[#1B4332]">
+            {user?.name?.charAt(0).toUpperCase() || "U"}
+          </div>
+        )}
+
+        <ChevronDown
+          size={15}
+          className={`text-[#526052] transition-transform ${
+            profileOpen ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {profileOpen && (
+        <div className="absolute right-0 top-14 z-50 w-64 overflow-hidden rounded-xl border border-[#E8E5DC] bg-white p-2 shadow-xl shadow-[#1B4332]/10">
+          {/* User Information */}
+          <div className="border-b border-[#E8E5DC] px-3 py-3">
+            <p className="truncate text-sm font-bold text-[#1B4332]">
+              {user?.name}
+            </p>
+
+            <p className="mt-1 truncate text-xs text-[#788276]">
+              {user?.email}
+            </p>
+          </div>
+
+          {/* Profile */}
+          <Link
+            href="/profile"
+            onClick={() => setProfileOpen(false)}
+            className="mt-2 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#26352B] transition hover:bg-[#FAF8F2]"
+          >
+            <UserRound size={17} />
+            My Profile
+          </Link>
+
+          {/* Dashboard */}
+          <Link
+            href="/dashboard"
+            onClick={() => setProfileOpen(false)}
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#26352B] transition hover:bg-[#FAF8F2]"
+          >
+            <LayoutDashboard size={17} />
+            Dashboard
+          </Link>
+
+          {/* Logout */}
+          <button
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
+          >
+            <LogOut size={17} />
+            Logout
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <header className="sticky  top-0 z-50 bg-[#FAF8F2]/95 backdrop-blur-md border-b border-[#E8E5DC] shadow-[0_2px_15px_rgba(27,67,50,0.05)]">
-      <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="h-20 flex items-center justify-between">
+    <header className="sticky top-0 z-50 border-b border-[#E8E5DC] bg-[#FAF8F2]/95 shadow-[0_2px_15px_rgba(27,67,50,0.05)] backdrop-blur-md">
+      <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex h-20 items-center justify-between">
           {/* Logo */}
-          <Link href="/" className="flex items-center shrink-0 gap-1">
+          <Link href="/" className="flex shrink-0 items-center gap-1">
             <Image
               src="/logo-removebg.png"
               alt="Nature Avenue Logo"
               width={75}
               height={75}
               priority
-              className="w-[82px] h-[82px] object-contain"
+              className="h-[82px] w-[82px] object-contain"
             />
 
             <div className="leading-tight">
@@ -51,7 +163,7 @@ const Navbar = () => {
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden lg:flex items-center gap-7 xl:gap-9">
+          <div className="hidden items-center gap-7 lg:flex xl:gap-9">
             {navLinks.map((link) => (
               <Link
                 key={link.name}
@@ -62,7 +174,7 @@ const Navbar = () => {
                       ? "text-[#1B4332]"
                       : "text-[#526052] hover:text-[#1B4332]"
                   }
-                  after:absolute after:left-0 after:-bottom-1 after:h-[2px] after:bg-[#C5A46D] after:transition-all after:duration-300
+                  after:absolute after:-bottom-1 after:left-0 after:h-[2px] after:bg-[#C5A46D] after:transition-all after:duration-300
                   ${
                     isActive(link.href)
                       ? "after:w-full"
@@ -74,15 +186,15 @@ const Navbar = () => {
             ))}
           </div>
 
-          {/* Right Side Actions */}
-          <div className="hidden lg:flex items-center gap-5">
+          {/* Desktop Right Side Actions */}
+          <div className="hidden items-center gap-5 lg:flex">
             {/* Search */}
             <form action="/shop" method="GET" className="relative">
               <input
                 type="search"
                 name="q"
                 placeholder="Search products..."
-                className="w-40 xl:w-48 pl-9 pr-3 py-2.5 rounded-full bg-white border border-[#E5E5DA] text-xs text-[#26352B] placeholder:text-[#9A9F91] outline-none focus:border-[#8A9878] focus:ring-2 focus:ring-[#A3B18A]/20 transition-all"
+                className="w-40 rounded-full border border-[#E5E5DA] bg-white py-2.5 pl-9 pr-3 text-xs text-[#26352B] outline-none transition-all placeholder:text-[#9A9F91] focus:border-[#8A9878] focus:ring-2 focus:ring-[#A3B18A]/20 xl:w-48"
               />
 
               <Search
@@ -92,40 +204,52 @@ const Navbar = () => {
             </form>
 
             {/* Cart */}
-            <Link
-              href="/cart"
-              aria-label="Shopping Cart"
-              className="relative p-2 text-[#1B4332] hover:text-[#A3B18A] transition-colors"
-            >
-              <ShoppingBasket size={22} strokeWidth={1.8} />
+            {/* Cart - Only Logged In Users */}
+            {user && (
+              <Link
+                href="/cart"
+                aria-label="Shopping Cart"
+                className="relative p-2 text-[#1B4332] transition-colors hover:text-[#A3B18A]"
+              >
+                <ShoppingBasket size={22} strokeWidth={1.8} />
 
-              <span className="absolute top-0 right-0 flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-[#C5A46D] text-white text-[9px] font-bold">
-                0
-              </span>
-            </Link>
+                <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C5A46D] px-1 text-[9px] font-bold text-white">
+                  0
+                </span>
+              </Link>
+            )}
 
-            {/* Login */}
-            <Link
-              href="/login"
-              className="text-[13px] font-semibold text-[#1B4332] hover:text-[#8A9878] transition-colors"
-            >
-              Login
-            </Link>
+            {/* Authentication */}
+            {isPending ? (
+              <div className="h-10 w-10 animate-pulse rounded-full bg-[#E8E5DC]" />
+            ) : user ? (
+              <ProfileDropdown />
+            ) : (
+              <>
+                {/* Login */}
+                <Link
+                  href="/login"
+                  className="text-[13px] font-semibold text-[#1B4332] transition-colors hover:text-[#8A9878]"
+                >
+                  Login
+                </Link>
 
-            {/* Register */}
-            <Link
-              href="/register"
-              className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1B4332] text-white text-[13px] font-semibold hover:bg-[#285C45] hover:shadow-md transition-all duration-300"
-            >
-              Register
-              <ArrowRight size={15} />
-            </Link>
+                {/* Register */}
+                <Link
+                  href="/register"
+                  className="flex items-center gap-2 rounded-full bg-[#1B4332] px-5 py-2.5 text-[13px] font-semibold text-white transition-all duration-300 hover:bg-[#285C45] hover:shadow-md"
+                >
+                  Register
+                  <ArrowRight size={15} />
+                </Link>
+              </>
+            )}
           </div>
 
           {/* Mobile Menu Toggle */}
           <button
             onClick={() => setIsOpen(!isOpen)}
-            className="lg:hidden p-2 text-[#1B4332] hover:bg-[#EAEDE3] rounded-lg transition-colors"
+            className="rounded-lg p-2 text-[#1B4332] transition-colors hover:bg-[#EAEDE3] lg:hidden"
             aria-label="Toggle navigation menu"
             aria-expanded={isOpen}
           >
@@ -135,14 +259,14 @@ const Navbar = () => {
 
         {/* Mobile Navigation */}
         {isOpen && (
-          <div className="lg:hidden border-t border-[#E8E5DC] py-5 animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="animate-in slide-in-from-top-2 border-t border-[#E8E5DC] py-5 duration-200 fade-in lg:hidden">
             {/* Mobile Search */}
             <form action="/shop" method="GET" className="relative mb-5">
               <input
                 type="search"
                 name="q"
                 placeholder="Search grocery products..."
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-[#E5E5DA] text-sm outline-none focus:border-[#8A9878]"
+                className="w-full rounded-xl border border-[#E5E5DA] bg-white py-3 pl-10 pr-4 text-sm text-[#26352B] outline-none placeholder:text-[#9A9F91] focus:border-[#8A9878]"
               />
 
               <Search
@@ -158,7 +282,7 @@ const Navbar = () => {
                   key={link.name}
                   href={link.href}
                   onClick={() => setIsOpen(false)}
-                  className={`px-4 py-3 rounded-lg text-sm font-semibold transition-colors
+                  className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors
                     ${
                       isActive(link.href)
                         ? "bg-[#EAEDE3] text-[#1B4332]"
@@ -170,35 +294,98 @@ const Navbar = () => {
               ))}
             </div>
 
-            {/* Mobile Actions */}
-            <div className="grid grid-cols-2 gap-3 mt-5 pt-5 border-t border-[#E8E5DC]">
-              <Link
-                href="/login"
-                onClick={() => setIsOpen(false)}
-                className="flex items-center justify-center py-3 rounded-full border border-[#1B4332] text-[#1B4332] text-sm font-semibold hover:bg-[#EAEDE3] transition-colors"
-              >
-                Login
-              </Link>
+            {/* Mobile Authentication */}
+            <div className="mt-5 border-t border-[#E8E5DC] pt-5">
+              {isPending ? (
+                <div className="h-10 w-full animate-pulse rounded-lg bg-[#E8E5DC]" />
+              ) : user ? (
+                <div className="space-y-3">
+                  {/* Mobile User Info */}
+                  <div className="flex items-center gap-3 rounded-xl bg-white p-3">
+                    {user.image ? (
+                      <Image
+                        src={user.image}
+                        alt={user.name || "User"}
+                        width={42}
+                        height={42}
+                        unoptimized
+                        className="h-[42px] w-[42px] rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-[#EAEDE3] font-bold text-[#1B4332]">
+                        {user.name?.charAt(0).toUpperCase() || "U"}
+                      </div>
+                    )}
 
-              <Link
-                href="/register"
-                onClick={() => setIsOpen(false)}
-                className="flex items-center justify-center gap-2 py-3 rounded-full bg-[#1B4332] text-white text-sm font-semibold hover:bg-[#285C45] transition-colors"
-              >
-                Register
-                <ArrowRight size={15} />
-              </Link>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-[#1B4332]">
+                        {user.name}
+                      </p>
+                      <p className="truncate text-xs text-[#788276]">
+                        {user.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <Link
+                    href="/profile"
+                    onClick={() => setIsOpen(false)}
+                    className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold text-[#26352B] hover:bg-[#EAEDE3]"
+                  >
+                    <UserRound size={18} />
+                    My Profile
+                  </Link>
+
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setIsOpen(false)}
+                    className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold text-[#26352B] hover:bg-[#EAEDE3]"
+                  >
+                    <LayoutDashboard size={18} />
+                    Dashboard
+                  </Link>
+
+                  <button
+                    onClick={handleLogout}
+                    className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    <LogOut size={18} />
+                    Logout
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <Link
+                    href="/login"
+                    onClick={() => setIsOpen(false)}
+                    className="flex items-center justify-center rounded-full border border-[#1B4332] py-3 text-sm font-semibold text-[#1B4332] transition-colors hover:bg-[#EAEDE3]"
+                  >
+                    Login
+                  </Link>
+
+                  <Link
+                    href="/register"
+                    onClick={() => setIsOpen(false)}
+                    className="flex items-center justify-center gap-2 rounded-full bg-[#1B4332] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#285C45]"
+                  >
+                    Register
+                    <ArrowRight size={15} />
+                  </Link>
+                </div>
+              )}
             </div>
 
-            {/* Mobile Cart */}
-            <Link
-              href="/cart"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center justify-center gap-2 mt-4 py-3 text-[#1B4332] text-sm font-semibold"
-            >
-              <ShoppingBasket size={19} />
-              Shopping Cart
-            </Link>
+            {/* Mobile Cart - Only Logged In Users */}
+            {user && (
+              <Link
+                href="/cart"
+                onClick={() => setIsOpen(false)}
+                className="mt-4 flex items-center justify-center gap-2 py-3 text-sm font-semibold text-[#1B4332]"
+              >
+                <ShoppingBasket size={19} />
+                Shopping Cart
+              </Link>
+            )}
           </div>
         )}
       </nav>
