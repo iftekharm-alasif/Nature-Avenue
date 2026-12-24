@@ -1,6 +1,6 @@
-
 "use client";
-
+import { useCart } from "@/contexts/CartContext";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -38,19 +38,16 @@ export default function ProductDetailsClient({
 }) {
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState("description");
+  const { addToCart } = useCart();
+  const router = useRouter();
+  const hasDiscount = product.discount > 0 && product.discountPrice !== null;
 
-  const hasDiscount =
-    product.discount > 0 && product.discountPrice !== null;
-
-  const finalPrice = hasDiscount
-    ? product.discountPrice!
-    : product.price;
+  const finalPrice = hasDiscount ? product.discountPrice! : product.price;
 
   const totalPrice = finalPrice * quantity;
 
   return (
     <main className="min-h-screen bg-[#FAF8F2]">
-
       {/* Breadcrumb */}
       <div className="mx-auto max-w-7xl px-5 pt-8 md:px-8">
         <Link
@@ -69,11 +66,9 @@ export default function ProductDetailsClient({
       {/* Product Details */}
       <section className="mx-auto max-w-7xl px-5 py-10 md:px-8">
         <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-2 lg:gap-16">
-
           {/* Product Image */}
           <div className="relative overflow-hidden rounded-2xl border border-[#E8E5DC] bg-white">
             <div className="flex aspect-square items-center justify-center bg-[#F5F5EF]">
-
               {product.image ? (
                 <img
                   src={product.image}
@@ -83,7 +78,6 @@ export default function ProductDetailsClient({
               ) : (
                 <div className="text-gray-400">No Image Available</div>
               )}
-
             </div>
 
             {hasDiscount && (
@@ -101,7 +95,6 @@ export default function ProductDetailsClient({
 
           {/* Product Information */}
           <div className="py-2">
-
             <span className="inline-block rounded-full bg-[#A3B18A]/20 px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#1B4332]">
               {product.category}
             </span>
@@ -122,7 +115,8 @@ export default function ProductDetailsClient({
               <span className="text-sm text-gray-400">|</span>
 
               <span className="text-sm text-gray-600">
-                Sold by: <strong className="text-[#1B4332]">{product.storeName}</strong>
+                Sold by:{" "}
+                <strong className="text-[#1B4332]">{product.storeName}</strong>
               </span>
             </div>
 
@@ -180,9 +174,7 @@ export default function ProductDetailsClient({
 
               <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#E8E5DC] bg-white">
                 <button
-                  onClick={() =>
-                    setQuantity((q) => Math.max(1, q - 1))
-                  }
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                   disabled={product.stock <= 0 || quantity <= 1}
                   className="flex h-12 w-12 items-center justify-center text-[#1B4332] transition hover:bg-[#A3B18A]/20 disabled:opacity-30"
                   aria-label="Decrease quantity"
@@ -196,9 +188,7 @@ export default function ProductDetailsClient({
 
                 <button
                   onClick={() =>
-                    setQuantity((q) =>
-                      Math.min(product.stock, q + 1)
-                    )
+                    setQuantity((q) => Math.min(product.stock, q + 1))
                   }
                   disabled={product.stock <= 0 || quantity >= product.stock}
                   className="flex h-12 w-12 items-center justify-center text-[#1B4332] transition hover:bg-[#A3B18A]/20 disabled:opacity-30"
@@ -221,10 +211,12 @@ export default function ProductDetailsClient({
 
             {/* Action Buttons - UI only */}
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-
               <button
                 disabled={product.stock <= 0}
-                onClick={() => alert("Cart functionality will be connected soon!")}
+                onClick={() => {
+                  addToCart(product, quantity);
+                  
+                }}
                 className="flex items-center justify-center gap-2 rounded-xl border-2 border-[#1B4332] py-4 font-semibold text-[#1B4332] transition hover:bg-[#1B4332] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ShoppingCart size={19} />
@@ -233,18 +225,18 @@ export default function ProductDetailsClient({
 
               <button
                 disabled={product.stock <= 0}
-                onClick={() => alert("Checkout functionality will be connected soon!")}
+                onClick={() =>
+                  alert("Checkout functionality will be connected soon!")
+                }
                 className="flex items-center justify-center gap-2 rounded-xl bg-[#1B4332] py-4 font-semibold text-white transition hover:bg-[#285C45] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Zap size={19} />
                 Buy Now
               </button>
-
             </div>
 
             {/* Benefits */}
             <div className="mt-9 grid grid-cols-1 gap-4 border-t border-[#E8E5DC] pt-7 sm:grid-cols-2">
-
               <div className="flex items-center gap-3">
                 <Truck className="shrink-0 text-[#A3B18A]" size={25} />
                 <div>
@@ -268,14 +260,12 @@ export default function ProductDetailsClient({
                   </p>
                 </div>
               </div>
-
             </div>
           </div>
         </div>
 
         {/* Product Information Tabs */}
         <div className="mt-16 rounded-2xl border border-[#E8E5DC] bg-white p-6 md:p-8">
-
           <div className="flex flex-wrap gap-6 border-b border-[#E8E5DC]">
             <button
               onClick={() => setActiveTab("description")}
@@ -334,7 +324,6 @@ export default function ProductDetailsClient({
               </div>
             </div>
           )}
-
         </div>
       </section>
     </main>

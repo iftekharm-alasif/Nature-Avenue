@@ -1,12 +1,6 @@
 
-import Link from "next/link";
-import {
-  ArrowLeft,
-  Package,
-  ShoppingBasket,
-  ShieldCheck,
-  Truck,
-} from "lucide-react";
+import { Suspense } from "react";
+import ProductDetailsClient from "@/components/ProductDetailsClient";
 
 interface Product {
   _id: string;
@@ -21,25 +15,33 @@ interface Product {
   unit: string;
   stock: number;
   shortDescription: string;
+  description?: string;
 }
 
 async function getProduct(id: string): Promise<Product | null> {
   try {
-    const response = await fetch(
-      `${process.env.API_URL || "http://localhost:5000"}/products/${id}`,
-      { cache: "no-store" }
-    );
+    const API_URL =
+      process.env.API_URL || "http://localhost:5000";
 
-    if (!response.ok) return null;
+    const response = await fetch(`${API_URL}/products/${id}`, {
+      cache: "no-store",
+    });
 
-    return await response.json();
+    if (!response.ok) {
+      if (response.status === 404) return null;
+
+      throw new Error("Failed to fetch product");
+    }
+
+    const data = await response.json();
+    return data;
   } catch (error) {
-    console.error("Product fetching error:", error);
+    console.error("GET PRODUCT ERROR:", error);
     return null;
   }
 }
 
-export default async function ProductDetailsPage({
+async function ProductDetailsContent({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -49,27 +51,36 @@ export default async function ProductDetailsPage({
 
   if (!product) {
     return (
-      <main className="flex min-h-[60vh] items-center justify-center bg-[#FAF8F2] px-5">
+      <div className="flex min-h-[60vh] items-center justify-center px-4">
         <div className="text-center">
-          <Package size={48} className="mx-auto text-[#A3B18A]" />
-          <h1 className="mt-5 text-2xl font-bold text-[#1B4332]">
+          <h2 className="text-2xl font-bold text-[#1B4332]">
             Product Not Found
-          </h1>
-          <p className="mt-2 text-gray-500">
+          </h2>
+          <p className="mt-2 text-gray-600">
             This product may have been removed or is unavailable.
           </p>
-          <Link
-            href="/shop"
-            className="mt-6 inline-flex rounded-lg bg-[#1B4332] px-6 py-3 text-white hover:bg-[#285C45]"
-          >
-            Back to Shop
-          </Link>
         </div>
-      </main>
+      </div>
     );
   }
 
   return <ProductDetailsClient product={product} />;
 }
 
-import ProductDetailsClient from "@/components/ProductDetailsClient";
+export default function ProductDetailsPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#A3B18A] border-t-[#1B4332]" />
+        </div>
+      }
+    >
+      <ProductDetailsContent params={params} />
+    </Suspense>
+  );
+}

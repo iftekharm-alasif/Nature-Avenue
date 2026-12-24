@@ -1,5 +1,6 @@
 "use client";
 
+import { useCart } from "@/contexts/CartContext";
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
@@ -20,7 +21,7 @@ import { authClient } from "@/lib/auth-client";
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-
+  const { cartCount } = useCart();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -32,7 +33,6 @@ const Navbar = () => {
   const navLinks = [
     { name: "Home", href: "/" },
     { name: "Shop", href: "/shop" },
-    { name: "Categories", href: "/categories" },
   ];
 
   const isActive = (href: string) => pathname === href;
@@ -208,14 +208,17 @@ const Navbar = () => {
             {user && (
               <Link
                 href="/cart"
-                aria-label="Shopping Cart"
-                className="relative p-2 text-[#1B4332] transition-colors hover:text-[#A3B18A]"
+                className="relative flex items-center gap-2 text-[#1B4332] transition hover:text-[#285C45]"
               >
-                <ShoppingBasket size={22} strokeWidth={1.8} />
+                <ShoppingBasket size={22} />
 
-                <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C5A46D] px-1 text-[9px] font-bold text-white">
-                  0
-                </span>
+                <span className="font-medium">Cart</span>
+
+                {cartCount > 0 && (
+                  <span className="absolute -right-3 -top-3 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#C5A46D] px-1 text-xs font-bold text-white">
+                    {cartCount}
+                  </span>
+                )}
               </Link>
             )}
 

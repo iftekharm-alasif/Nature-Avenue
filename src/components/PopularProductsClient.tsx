@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
+import { useCart } from "@/contexts/CartContext";
+import { useRouter } from "next/navigation";
 
 interface Product {
   _id: string;
@@ -39,7 +41,8 @@ export default function PopularProductsClient({
       </div>
     );
   }
-
+const { addToCart } = useCart();
+const router = useRouter();
   // Duplicate products for seamless infinite marquee
   const marqueeProducts = [...topProducts, ...topProducts];
 

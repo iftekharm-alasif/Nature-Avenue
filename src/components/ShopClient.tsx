@@ -1,6 +1,6 @@
-
 "use client";
-
+import { useCart } from "@/contexts/CartContext";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   PackageCheck,
+  ShoppingCart,
 } from "lucide-react";
 import type { Product } from "@/app/shop/page";
 
@@ -27,12 +28,13 @@ export default function ShopClient({ products }: ShopClientProps) {
   const [maxPrice, setMaxPrice] = useState("");
   const [inStockOnly, setInStockOnly] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-
+  const { addToCart } = useCart();
+  const router = useRouter();
   const categories = useMemo(() => {
     return [
       "All",
       ...Array.from(
-        new Set(products.map((product) => product.category).filter(Boolean))
+        new Set(products.map((product) => product.category).filter(Boolean)),
       ).sort(),
     ];
   }, [products]);
@@ -48,15 +50,13 @@ export default function ShopClient({ products }: ShopClientProps) {
         (product) =>
           product.name.toLowerCase().includes(query) ||
           product.category.toLowerCase().includes(query) ||
-          product.storeName.toLowerCase().includes(query)
+          product.storeName.toLowerCase().includes(query),
       );
     }
 
     // Category filter
     if (category !== "All") {
-      result = result.filter(
-        (product) => product.category === category
-      );
+      result = result.filter((product) => product.category === category);
     }
 
     // Maximum price filter
@@ -80,17 +80,13 @@ export default function ShopClient({ products }: ShopClientProps) {
     switch (sort) {
       case "price-low":
         result.sort(
-          (a, b) =>
-            (a.discountPrice ?? a.price) -
-            (b.discountPrice ?? b.price)
+          (a, b) => (a.discountPrice ?? a.price) - (b.discountPrice ?? b.price),
         );
         break;
 
       case "price-high":
         result.sort(
-          (a, b) =>
-            (b.discountPrice ?? b.price) -
-            (a.discountPrice ?? a.price)
+          (a, b) => (b.discountPrice ?? b.price) - (a.discountPrice ?? a.price),
         );
         break;
 
@@ -114,20 +110,15 @@ export default function ShopClient({ products }: ShopClientProps) {
   }, [products, search, category, maxPrice, inStockOnly, sort]);
 
   // Pagination
-  const totalPages = Math.ceil(
-    filteredProducts.length / PRODUCTS_PER_PAGE
-  );
+  const totalPages = Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE);
 
-  const validPage = Math.min(
-    currentPage,
-    Math.max(totalPages, 1)
-  );
+  const validPage = Math.min(currentPage, Math.max(totalPages, 1));
 
   const startIndex = (validPage - 1) * PRODUCTS_PER_PAGE;
 
   const currentProducts = filteredProducts.slice(
     startIndex,
-    startIndex + PRODUCTS_PER_PAGE
+    startIndex + PRODUCTS_PER_PAGE,
   );
 
   const clearFilters = () => {
@@ -166,20 +157,17 @@ export default function ShopClient({ products }: ShopClientProps) {
 
   return (
     <main className="min-h-screen bg-[#FAF8F2]">
-
       {/* Hero Header */}
       <section className="bg-[#1B4332] px-6 py-16 text-center text-white">
         <p className="mb-3 text-sm font-semibold uppercase tracking-[3px] text-[#A3B18A]">
           Nature Avenue Marketplace
         </p>
 
-        <h1 className="text-3xl font-bold md:text-5xl">
-          Explore Our Products
-        </h1>
+        <h1 className="text-3xl font-bold md:text-5xl">Explore Our Products</h1>
 
         <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-white/70 md:text-base">
-          Discover fresh groceries, quality ingredients and everyday
-          essentials at affordable prices.
+          Discover fresh groceries, quality ingredients and everyday essentials
+          at affordable prices.
         </p>
 
         <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-5 py-2 text-sm">
@@ -190,7 +178,6 @@ export default function ShopClient({ products }: ShopClientProps) {
 
       {/* Shop Content */}
       <section className="mx-auto max-w-7xl px-5 py-12 md:px-8">
-
         {/* Search Bar */}
         <div className="mb-8 flex flex-col gap-4 md:flex-row">
           <div className="relative flex-1">
@@ -227,10 +214,8 @@ export default function ShopClient({ products }: ShopClientProps) {
         </div>
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[240px_1fr]">
-
           {/* Sidebar Filters */}
           <aside className="h-fit rounded-xl border border-[#E8E5DC] bg-white p-5">
-
             <div className="mb-6 flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-bold text-[#1B4332]">
                 <SlidersHorizontal size={18} />
@@ -247,9 +232,7 @@ export default function ShopClient({ products }: ShopClientProps) {
 
             {/* Categories */}
             <div>
-              <h3 className="mb-4 font-semibold text-[#26352B]">
-                Categories
-              </h3>
+              <h3 className="mb-4 font-semibold text-[#26352B]">Categories</h3>
 
               <div className="space-y-3">
                 {categories.map((item) => (
@@ -329,7 +312,6 @@ export default function ShopClient({ products }: ShopClientProps) {
 
           {/* Product Area */}
           <div>
-
             {/* Results Information */}
             <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
@@ -342,7 +324,7 @@ export default function ShopClient({ products }: ShopClientProps) {
                   {" - "}
                   {Math.min(
                     startIndex + PRODUCTS_PER_PAGE,
-                    filteredProducts.length
+                    filteredProducts.length,
                   )}{" "}
                   of {filteredProducts.length} products
                 </p>
@@ -356,10 +338,7 @@ export default function ShopClient({ products }: ShopClientProps) {
             {/* Product Grid */}
             {currentProducts.length === 0 ? (
               <div className="rounded-xl border border-[#E8E5DC] bg-white px-5 py-20 text-center">
-                <PackageCheck
-                  size={42}
-                  className="mx-auto text-[#A3B18A]"
-                />
+                <PackageCheck size={42} className="mx-auto text-[#A3B18A]" />
 
                 <h3 className="mt-4 text-xl font-bold text-[#1B4332]">
                   No Products Found
@@ -378,11 +357,9 @@ export default function ShopClient({ products }: ShopClientProps) {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-
                 {currentProducts.map((product) => {
                   const hasDiscount =
-                    product.discount > 0 &&
-                    product.discountPrice !== null;
+                    product.discount > 0 && product.discountPrice !== null;
 
                   const finalPrice = hasDiscount
                     ? product.discountPrice!
@@ -395,7 +372,6 @@ export default function ShopClient({ products }: ShopClientProps) {
                     >
                       {/* Image */}
                       <div className="relative h-56 overflow-hidden bg-[#F5F5EF]">
-
                         {product.image ? (
                           <img
                             src={product.image}
@@ -424,7 +400,6 @@ export default function ShopClient({ products }: ShopClientProps) {
 
                       {/* Details */}
                       <div className="p-5">
-
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold uppercase tracking-wider text-[#A3B18A]">
                             {product.category}
@@ -448,6 +423,7 @@ export default function ShopClient({ products }: ShopClientProps) {
                           {product.shortDescription}
                         </p>
 
+                        {/* Price */}
                         <div className="mt-4 flex items-center gap-2">
                           <span className="text-xl font-bold text-[#1B4332]">
                             ৳{finalPrice}
@@ -464,10 +440,9 @@ export default function ShopClient({ products }: ShopClientProps) {
                           </span>
                         </div>
 
+                        {/* Availability */}
                         <div className="mt-3 flex items-center justify-between text-xs">
-                          <span className="text-gray-500">
-                            Availability
-                          </span>
+                          <span className="text-gray-500">Availability</span>
 
                           {product.stock > 0 ? (
                             <span className="font-medium text-green-700">
@@ -480,30 +455,41 @@ export default function ShopClient({ products }: ShopClientProps) {
                           )}
                         </div>
 
-                        <Link
-                          href={`/products/${product._id}`}
-                          className={`mt-5 flex w-full items-center justify-center rounded-lg py-3 text-sm font-semibold transition ${
-                            product.stock > 0
-                              ? "bg-[#1B4332] text-white hover:bg-[#285C45]"
-                              : "pointer-events-none bg-gray-300 text-gray-500"
-                          }`}
-                          aria-disabled={product.stock <= 0}
-                          tabIndex={product.stock <= 0 ? -1 : undefined}
-                        >
-                          View Details
-                        </Link>
+                        {/* Product Actions */}
+                        <div className="mt-5 flex items-center gap-2">
+                          {/* Small Add to Cart Icon */}
+                          <button
+                            type="button"
+                            disabled={product.stock <= 0}
+                            onClick={() => {
+                              addToCart(product);
+                             
+                            }}
+                            aria-label={`Add ${product.name} to cart`}
+                            title="Add to Cart"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#1B4332] text-[#1B4332] transition duration-300 hover:bg-[#1B4332] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <ShoppingCart size={19} />
+                          </button>
+
+                          {/* View Details */}
+                          <Link
+                            href={`/products/${product._id}`}
+                            className="flex h-11 flex-1 items-center justify-center rounded-lg bg-[#1B4332] px-3 text-sm font-semibold text-white transition duration-300 hover:bg-[#285C45]"
+                          >
+                            View Details
+                          </Link>
+                        </div>
                       </div>
                     </article>
                   );
                 })}
-
               </div>
             )}
 
             {/* Pagination */}
             {totalPages > 1 && (
               <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
-
                 <button
                   onClick={() =>
                     setCurrentPage((page) => Math.max(1, page - 1))
@@ -517,7 +503,7 @@ export default function ShopClient({ products }: ShopClientProps) {
 
                 {Array.from(
                   { length: totalPages },
-                  (_, index) => index + 1
+                  (_, index) => index + 1,
                 ).map((page) => (
                   <button
                     key={page}
@@ -534,9 +520,7 @@ export default function ShopClient({ products }: ShopClientProps) {
 
                 <button
                   onClick={() =>
-                    setCurrentPage((page) =>
-                      Math.min(totalPages, page + 1)
-                    )
+                    setCurrentPage((page) => Math.min(totalPages, page + 1))
                   }
                   disabled={validPage === totalPages}
                   className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#E8E5DC] bg-white text-[#1B4332] disabled:cursor-not-allowed disabled:opacity-40"
@@ -544,10 +528,8 @@ export default function ShopClient({ products }: ShopClientProps) {
                 >
                   <ChevronRight size={18} />
                 </button>
-
               </div>
             )}
-
           </div>
         </div>
       </section>
