@@ -43,7 +43,7 @@ const volumeCategories = [
   "Spices & Oils",
 ];
 
-const volumeUnits = ["100 ml", "250 ml", "500 ml", "1 L", "5 L"];
+const volumeUnits = ["100 ml", "250 ml", "500 ml", "1 L", "5 L","1 Box"];
 
 const regularUnits = [
   "kg",

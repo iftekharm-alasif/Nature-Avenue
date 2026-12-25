@@ -71,6 +71,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setIsLoaded(false);
     setCartOwner(null);
 
+    // Remove old shared cart storage.
     localStorage.removeItem("nature-avenue-cart");
 
     if (!storageKey) {
@@ -111,7 +112,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(storageKey, JSON.stringify(cartItems));
   }, [cartItems, isLoaded, storageKey, cartOwner, isCustomer]);
 
-  // Add product.
+  // Add product - Recently added products appear first.
   const addToCart = (product: CartProduct, quantity = 1) => {
     if (!isCustomer || !storageKey || cartOwner !== storageKey) {
       toast.error("Only customers can add products to the cart.");
@@ -129,31 +130,33 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const existingItem = cartItems.find(
-      (item) => item.product._id === product._id,
-    );
-
-    if (existingItem) {
-      setCartItems((previousItems) =>
-        previousItems.map((item) =>
-          item.product._id === product._id
-            ? {
-                ...item,
-                product,
-                quantity: item.quantity + quantity,
-              }
-            : item,
-        ),
+    setCartItems((previousItems) => {
+      const existingItem = previousItems.find(
+        (item) => item.product._id === product._id,
       );
-    } else {
-      setCartItems((previousItems) => [
-        ...previousItems,
+
+      // Existing product: update quantity and move it to the top.
+      if (existingItem) {
+        return [
+          {
+            product,
+            quantity: existingItem.quantity + quantity,
+          },
+          ...previousItems.filter(
+            (item) => item.product._id !== product._id,
+          ),
+        ];
+      }
+
+      // New product: add it to the top.
+      return [
         {
           product,
           quantity,
         },
-      ]);
-    }
+        ...previousItems,
+      ];
+    });
 
     toast.success("Product added to cart!", {
       description: `${product.name} has been added to your shopping cart.`,

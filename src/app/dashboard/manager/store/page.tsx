@@ -2,27 +2,31 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
   Store,
   MapPin,
   Phone,
   Mail,
   CalendarDays,
-  Package,
-  ShoppingBag,
   Pencil,
   Loader2,
   RefreshCw,
   Save,
   X,
-  ArrowRight,
+  Plus,
   Building2,
   Hash,
   AlertCircle,
+  Crown,
+  Trash2,
+  Package,
+  ArrowUpRight,
+  CheckCircle2,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+
 import {
   Dialog,
   DialogContent,
@@ -30,6 +34,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -43,8 +58,15 @@ interface StoreData {
   phone?: string;
   email?: string;
   status?: string;
+  isActive?: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+interface SubscriptionData {
+  plan: "free" | "premium";
+  storeLimit: number | null;
+  storeCount: number;
 }
 
 interface StoreFormData {
@@ -64,28 +86,55 @@ const initialFormData: StoreFormData = {
 };
 
 export default function ManagerStorePage() {
-  const [store, setStore] = useState<StoreData | null>(null);
+  const [stores, setStores] = useState<StoreData[]>([]);
+  const [subscription, setSubscription] = useState<SubscriptionData>({
+    plan: "free",
+    storeLimit: 3,
+    storeCount: 0,
+  });
+
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
-  const [editOpen, setEditOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const [selectedStore, setSelectedStore] =
+    useState<StoreData | null>(null);
 
   const [formData, setFormData] =
     useState<StoreFormData>(initialFormData);
 
-  const fetchStore = useCallback(async () => {
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [upgrading, setUpgrading] = useState(false);
+
+  const isPremium = subscription.plan === "premium";
+  const storeLimit = subscription.storeLimit ?? 3;
+  const storeCount = stores.length;
+  const hasReachedLimit = !isPremium && storeCount >= storeLimit;
+
+  // GET AUTH TOKEN
+  const getToken = async () => {
+    const tokenResponse = await authClient.token();
+    const token = tokenResponse.data?.token;
+
+    if (!token) {
+      throw new Error("Authentication required. Please login again.");
+    }
+
+    return token;
+  };
+
+  // FETCH ALL MANAGER STORES
+  const fetchStores = useCallback(async () => {
     try {
       setLoading(true);
       setFetchError("");
 
-      const tokenResponse = await authClient.token();
-      const token = tokenResponse.data?.token;
+      const token = await getToken();
 
-      if (!token) {
-        throw new Error("Authentication required. Please login again.");
-      }
-
-      const response = await fetch(`${API_URL}/manager/store`, {
+      const response = await fetch(`${API_URL}/manager/stores`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -95,10 +144,14 @@ export default function ManagerStorePage() {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(data.message || "Failed to load store information.");
+        throw new Error(data.message || "Failed to load stores.");
       }
 
-      setStore(data.store);
+      setStores(Array.isArray(data.stores) ? data.stores : []);
+
+      if (data.subscription) {
+        setSubscription(data.subscription);
+      }
     } catch (error) {
       const message =
         error instanceof Error
@@ -112,11 +165,26 @@ export default function ManagerStorePage() {
   }, []);
 
   useEffect(() => {
-    fetchStore();
-  }, [fetchStore]);
+    fetchStores();
+  }, [fetchStores]);
 
-  const openEditDialog = () => {
-    if (!store) return;
+  // OPEN CREATE DIALOG
+  const openCreateDialog = () => {
+    if (hasReachedLimit) {
+      toast.error("Free plan allows only 3 stores.", {
+        description: "Upgrade to Premium to create unlimited stores.",
+      });
+      return;
+    }
+
+    setSelectedStore(null);
+    setFormData(initialFormData);
+    setDialogOpen(true);
+  };
+
+  // OPEN EDIT DIALOG
+  const openEditDialog = (store: StoreData) => {
+    setSelectedStore(store);
 
     setFormData({
       storeName: store.storeName || "",
@@ -126,10 +194,11 @@ export default function ManagerStorePage() {
       email: store.email || "",
     });
 
-    setEditOpen(true);
+    setDialogOpen(true);
   };
 
-  const handleUpdateStore = async (
+  // CREATE OR UPDATE STORE
+  const handleSubmit = async (
     e: React.FormEvent<HTMLFormElement>,
   ) => {
     e.preventDefault();
@@ -139,18 +208,29 @@ export default function ManagerStorePage() {
       return;
     }
 
+    if (!formData.address.trim()) {
+      toast.error("Store address is required.");
+      return;
+    }
+
+    if (!formData.phone.trim()) {
+      toast.error("Phone number is required.");
+      return;
+    }
+
     try {
       setSaving(true);
 
-      const tokenResponse = await authClient.token();
-      const token = tokenResponse.data?.token;
+      const token = await getToken();
 
-      if (!token) {
-        throw new Error("Authentication required. Please login again.");
-      }
+      const isEditing = Boolean(selectedStore);
 
-      const response = await fetch(`${API_URL}/manager/store`, {
-        method: "PATCH",
+      const url = isEditing
+        ? `${API_URL}/manager/stores/${selectedStore!._id}`
+        : `${API_URL}/manager/stores`;
+
+      const response = await fetch(url, {
+        method: isEditing ? "PATCH" : "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
@@ -158,29 +238,129 @@ export default function ManagerStorePage() {
         body: JSON.stringify({
           ...formData,
           storeName: formData.storeName.trim(),
+          description: formData.description.trim(),
+          address: formData.address.trim(),
+          phone: formData.phone.trim(),
+          email: formData.email.trim(),
         }),
       });
 
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(data.message || "Failed to update store.");
+        if (data.code === "PREMIUM_REQUIRED") {
+          toast.error("Premium subscription required.", {
+            description: "Upgrade your plan to create more stores.",
+          });
+        } else {
+          throw new Error(data.message || "Failed to save store.");
+        }
+
+        return;
       }
 
-      setStore(data.store);
-      setEditOpen(false);
-      toast.success("Store updated successfully!");
+      toast.success(
+        isEditing
+          ? "Store updated successfully!"
+          : "New store created successfully!",
+      );
+
+      setDialogOpen(false);
+      setFormData(initialFormData);
+      setSelectedStore(null);
+
+      await fetchStores();
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "Failed to update store.",
+          : "Failed to save store.",
       );
     } finally {
       setSaving(false);
     }
   };
 
+  // DELETE STORE
+  const handleDeleteStore = async () => {
+    if (!selectedStore) return;
+
+    try {
+      setDeleting(true);
+
+      const token = await getToken();
+
+      const response = await fetch(
+        `${API_URL}/manager/stores/${selectedStore._id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Failed to delete store.");
+      }
+
+      toast.success("Store deleted successfully.");
+
+      setDeleteOpen(false);
+      setSelectedStore(null);
+
+      await fetchStores();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to delete store.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  // STRIPE CHECKOUT
+  const handleUpgrade = async () => {
+    try {
+      setUpgrading(true);
+
+      const token = await getToken();
+
+      const response = await fetch(
+        `${API_URL}/manager/subscription/checkout`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success || !data.url) {
+        throw new Error(
+          data.message || "Unable to start Premium checkout.",
+        );
+      }
+
+      window.location.href = data.url;
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to start checkout.",
+      );
+
+      setUpgrading(false);
+    }
+  };
+
+  // FORMAT DATE
   const formatDate = (date?: string) => {
     if (!date) return "Not available";
 
@@ -192,24 +372,26 @@ export default function ManagerStorePage() {
 
     return parsedDate.toLocaleDateString("en-BD", {
       day: "numeric",
-      month: "long",
+      month: "short",
       year: "numeric",
     });
   };
 
+  // LOADING STATE
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="text-center">
           <Loader2 className="mx-auto h-10 w-10 animate-spin text-[#1B4332]" />
           <p className="mt-4 text-sm text-[#747C70]">
-            Loading your store information...
+            Loading your stores...
           </p>
         </div>
       </div>
     );
   }
 
+  // ERROR STATE
   if (fetchError) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center px-4">
@@ -219,7 +401,7 @@ export default function ManagerStorePage() {
           </div>
 
           <h2 className="mt-5 text-xl font-bold text-[#1B4332]">
-            Unable to Load Store
+            Unable to Load Stores
           </h2>
 
           <p className="mt-2 text-sm text-[#747C70]">
@@ -227,7 +409,7 @@ export default function ManagerStorePage() {
           </p>
 
           <button
-            onClick={fetchStore}
+            onClick={fetchStores}
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#1B4332] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#143326]"
           >
             <RefreshCw size={16} />
@@ -238,203 +420,334 @@ export default function ManagerStorePage() {
     );
   }
 
-  if (!store) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center px-4">
-        <div className="w-full max-w-md rounded-2xl border border-[#E8E5DC] bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EAF0E5]">
-            <Store className="h-8 w-8 text-[#1B4332]" />
-          </div>
-
-          <h2 className="mt-5 text-xl font-bold text-[#1B4332]">
-            No Store Assigned
-          </h2>
-
-          <p className="mt-2 text-sm leading-6 text-[#747C70]">
-            You don't have any store assigned to your account yet.
-            Please contact the administrator.
-          </p>
-
-          <button
-            onClick={fetchStore}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl border border-[#E8E5DC] px-5 py-3 text-sm font-semibold text-[#1B4332] transition hover:bg-[#FAF8F2]"
-          >
-            <RefreshCw size={16} />
-            Refresh
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const isActive =
-    store.status?.toLowerCase() === "active";
-
   return (
     <div className="space-y-7 pb-10">
-      {/* Page Header */}
+
+      {/* PAGE HEADER */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm text-[#8A9878]">
             <Store size={16} />
             <span>Manager Dashboard</span>
             <span>/</span>
-            <span className="text-[#1B4332]">My Store</span>
+            <span className="text-[#1B4332]">My Stores</span>
           </div>
 
           <h1 className="text-2xl font-bold text-[#1B4332] sm:text-3xl">
-            My Store
+            My Stores
           </h1>
 
           <p className="mt-2 text-sm text-[#747C70]">
-            View and manage your assigned store information.
+            Create and manage all your grocery stores from one place.
           </p>
         </div>
 
         <button
-          onClick={openEditDialog}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B4332] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#143326]"
+          onClick={openCreateDialog}
+          disabled={hasReachedLimit}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B4332] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#143326] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Pencil size={16} />
-          Edit Store
+          <Plus size={17} />
+          Create New Store
         </button>
       </div>
 
-      {/* Store Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-[#1B4332] p-6 text-white shadow-sm sm:p-8">
-        <div className="absolute -right-12 -top-16 h-56 w-56 rounded-full border border-white/10" />
-        <div className="absolute -right-4 -top-8 h-40 w-40 rounded-full border border-white/10" />
+      {/* SUBSCRIPTION CARD */}
+      <div className="overflow-hidden rounded-2xl border border-[#E8E5DC] bg-white shadow-sm">
+        <div className="flex flex-col justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-7">
 
-        <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-          <div>
-            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10">
-              <Store size={28} />
+          <div className="flex items-start gap-4">
+            <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${
+              isPremium
+                ? "bg-[#FFF4D9] text-[#B8862B]"
+                : "bg-[#EAF0E5] text-[#1B4332]"
+            }`}>
+              {isPremium ? (
+                <Crown size={28} />
+              ) : (
+                <Store size={28} />
+              )}
             </div>
 
-            <p className="text-sm font-medium text-white/70">
-              YOUR ASSIGNED STORE
-            </p>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold text-[#1B4332]">
+                  {isPremium ? "Premium Plan" : "Free Plan"}
+                </h2>
 
-            <h2 className="mt-2 text-2xl font-bold sm:text-3xl">
-              {store.storeName}
-            </h2>
+                <span className={`rounded-full px-3 py-1 text-xs font-bold ${
+                  isPremium
+                    ? "bg-[#FFF4D9] text-[#9A6B18]"
+                    : "bg-[#EAF0E5] text-[#1B4332]"
+                }`}>
+                  {isPremium ? "PREMIUM ACTIVE" : "FREE PLAN"}
+                </span>
+              </div>
 
-            <p className="mt-3 max-w-xl text-sm leading-6 text-white/75">
-              {store.description || "No store description available."}
-            </p>
+              <p className="mt-2 text-sm text-[#747C70]">
+                {isPremium
+                  ? "You can create and manage unlimited stores."
+                  : "Your free plan includes up to 3 stores."}
+              </p>
+
+              <div className="mt-3 flex items-center gap-2 text-sm font-semibold text-[#1B4332]">
+                <Building2 size={16} />
+                {isPremium
+                  ? `${storeCount} stores created · Unlimited`
+                  : `${storeCount} of ${storeLimit} stores used`}
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 self-start rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold">
-            <span
-              className={`h-2.5 w-2.5 rounded-full ${
-                isActive ? "bg-[#A3D977]" : "bg-[#C5A46D]"
-              }`}
-            />
-            {store.status || "Status unavailable"}
+          {!isPremium && (
+            <button
+              onClick={handleUpgrade}
+              disabled={upgrading}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1B4332] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#143326] disabled:opacity-60"
+            >
+              {upgrading ? (
+                <Loader2 size={17} className="animate-spin" />
+              ) : (
+                <Crown size={17} />
+              )}
+
+              {upgrading ? "Redirecting..." : "Upgrade to Premium"}
+
+              {!upgrading && <ArrowUpRight size={16} />}
+            </button>
+          )}
+        </div>
+
+        {!isPremium && (
+          <div className="border-t border-[#E8E5DC] px-5 py-4 sm:px-7">
+            <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#747C70]">
+              <span>Store Usage</span>
+              <span>{storeCount}/{storeLimit}</span>
+            </div>
+
+            <div className="h-2.5 overflow-hidden rounded-full bg-[#EAEDE5]">
+              <div
+                className="h-full rounded-full bg-[#1B4332] transition-all duration-500"
+                style={{
+                  width: `${Math.min(
+                    (storeCount / storeLimit) * 100,
+                    100,
+                  )}%`,
+                }}
+              />
+            </div>
+
+            {hasReachedLimit && (
+              <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-amber-700">
+                <Sparkles size={15} />
+                You have reached your free store limit. Upgrade to Premium for unlimited stores.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* STORE STATISTICS */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-[#E8E5DC] bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-[#747C70]">Total Stores</p>
+              <h3 className="mt-2 text-3xl font-bold text-[#1B4332]">
+                {storeCount}
+              </h3>
+            </div>
+
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#EAF0E5] text-[#1B4332]">
+              <Store size={24} />
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[#E8E5DC] bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-[#747C70]">Subscription</p>
+              <h3 className="mt-2 text-xl font-bold capitalize text-[#1B4332]">
+                {subscription.plan}
+              </h3>
+            </div>
+
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FFF4D9] text-[#B8862B]">
+              {isPremium ? <Crown size={24} /> : <Hash size={24} />}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Information Cards */}
-      <div>
-        <div className="mb-4">
+      {/* STORE LIST HEADER */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
           <h2 className="text-lg font-bold text-[#1B4332]">
-            Store Information
+            Your Stores
           </h2>
+
           <p className="mt-1 text-sm text-[#747C70]">
-            Your store contact and location details.
+            Manage the details of your registered stores.
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <InfoCard
-            icon={<MapPin size={20} />}
-            title="Store Address"
-            value={store.address || "Not provided"}
-          />
-
-          <InfoCard
-            icon={<Phone size={20} />}
-            title="Phone Number"
-            value={store.phone || "Not provided"}
-          />
-
-          <InfoCard
-            icon={<Mail size={20} />}
-            title="Email Address"
-            value={store.email || "Not provided"}
-          />
-
-          <InfoCard
-            icon={<CalendarDays size={20} />}
-            title="Created At"
-            value={formatDate(store.createdAt)}
-          />
-
-          <InfoCard
-            icon={<RefreshCw size={20} />}
-            title="Last Updated"
-            value={formatDate(store.updatedAt)}
-          />
-
-          <InfoCard
-            icon={<Hash size={20} />}
-            title="Store ID"
-            value={store._id}
-            small
-          />
-        </div>
+        <button
+          onClick={fetchStores}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E8E5DC] bg-white px-4 py-2.5 text-sm font-semibold text-[#1B4332] transition hover:bg-[#FAF8F2]"
+        >
+          <RefreshCw size={15} />
+          Refresh
+        </button>
       </div>
 
-      {/* Quick Actions */}
-      <div>
-        <div className="mb-4">
-          <h2 className="text-lg font-bold text-[#1B4332]">
-            Store Management
-          </h2>
-          <p className="mt-1 text-sm text-[#747C70]">
-            Manage your store products and incoming orders.
+      {/* EMPTY STATE */}
+      {stores.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[#D8DDCF] bg-white px-6 py-14 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EAF0E5] text-[#1B4332]">
+            <Store size={30} />
+          </div>
+
+          <h3 className="mt-5 text-xl font-bold text-[#1B4332]">
+            No Stores Yet
+          </h3>
+
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#747C70]">
+            You haven't created any stores yet. Create your first grocery store to start managing products and orders.
           </p>
+
+          <button
+            onClick={openCreateDialog}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#1B4332] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#143326]"
+          >
+            <Plus size={17} />
+            Create Your First Store
+          </button>
         </div>
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {stores.map((store, index) => {
+            const isActive =
+              store.isActive !== false &&
+              store.status?.toLowerCase() !== "inactive";
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <QuickAction
-            icon={<Package size={23} />}
-            title="Manage Products"
-            description="View, edit and manage your store products."
-            href="/dashboard/manager/products"
-          />
+            return (
+              <div
+                key={store._id}
+                className="overflow-hidden rounded-2xl border border-[#E8E5DC] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+              >
+                {/* CARD BANNER */}
+                <div className="relative overflow-hidden bg-[#1B4332] p-5 text-white">
+                  <div className="absolute -right-8 -top-12 h-36 w-36 rounded-full border border-white/10" />
 
-          <QuickAction
-            icon={<ShoppingBag size={23} />}
-            title="Manage Orders"
-            description="View incoming orders and update order status."
-            href="/dashboard/manager/orders"
-          />
+                  <div className="relative flex items-start justify-between gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10">
+                      <Store size={25} />
+                    </div>
+
+                    <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                      isActive
+                        ? "bg-[#A3D977]/20 text-[#D7F3BF]"
+                        : "bg-white/15 text-white/80"
+                    }`}>
+                      {isActive ? "Active" : "Inactive"}
+                    </span>
+                  </div>
+
+                  <p className="relative mt-5 text-xs font-medium text-white/60">
+                    STORE {String(index + 1).padStart(2, "0")}
+                  </p>
+
+                  <h3 className="relative mt-1 truncate text-xl font-bold">
+                    {store.storeName}
+                  </h3>
+
+                  <p className="relative mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-white/70">
+                    {store.description || "No description available."}
+                  </p>
+                </div>
+
+                {/* CARD DETAILS */}
+                <div className="space-y-4 p-5">
+                  <StoreDetail
+                    icon={<MapPin size={16} />}
+                    value={store.address || "Address not provided"}
+                  />
+
+                  <StoreDetail
+                    icon={<Phone size={16} />}
+                    value={store.phone || "Phone not provided"}
+                  />
+
+                  <StoreDetail
+                    icon={<Mail size={16} />}
+                    value={store.email || "Email not provided"}
+                  />
+
+                  <StoreDetail
+                    icon={<CalendarDays size={16} />}
+                    value={`Created ${formatDate(store.createdAt)}`}
+                  />
+
+                  <div className="flex items-center gap-2 border-t border-[#E8E5DC] pt-4">
+                    <Hash size={15} className="shrink-0 text-[#8A9878]" />
+                    <span className="truncate text-xs text-[#8A9878]">
+                      {store._id}
+                    </span>
+                  </div>
+
+                  {/* CARD ACTIONS */}
+                  <div className="grid grid-cols-2 gap-3 border-t border-[#E8E5DC] pt-4">
+                    <button
+                      onClick={() => openEditDialog(store)}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E8E5DC] px-3 py-2.5 text-sm font-semibold text-[#1B4332] transition hover:bg-[#EAF0E5]"
+                    >
+                      <Pencil size={15} />
+                      Edit
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setSelectedStore(store);
+                        setDeleteOpen(true);
+                      }}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-100 px-3 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                    >
+                      <Trash2 size={15} />
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      )}
 
-      {/* Edit Store Dialog */}
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+      {/* CREATE / EDIT DIALOG */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl border-[#E8E5DC] bg-white sm:max-w-xl">
           <DialogHeader>
             <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-[#EAF0E5]">
-              <Building2 className="h-6 w-6 text-[#1B4332]" />
+              {selectedStore ? (
+                <Pencil className="h-6 w-6 text-[#1B4332]" />
+              ) : (
+                <Plus className="h-6 w-6 text-[#1B4332]" />
+              )}
             </div>
 
             <DialogTitle className="text-xl font-bold text-[#1B4332]">
-              Edit Store Information
+              {selectedStore ? "Edit Store" : "Create New Store"}
             </DialogTitle>
 
             <DialogDescription className="text-[#747C70]">
-              Update the information of your assigned store.
+              {selectedStore
+                ? "Update your store information."
+                : "Enter the details to create a new grocery store."}
             </DialogDescription>
           </DialogHeader>
 
-          <form
-            onSubmit={handleUpdateStore}
-            className="mt-3 space-y-4"
-          >
+          <form onSubmit={handleSubmit} className="mt-3 space-y-4">
             <FormField
               label="Store Name"
               value={formData.storeName}
@@ -469,6 +782,7 @@ export default function ManagerStorePage() {
             <FormField
               label="Address"
               value={formData.address}
+              required
               placeholder="Enter store address"
               onChange={(value) =>
                 setFormData((prev) => ({
@@ -481,6 +795,7 @@ export default function ManagerStorePage() {
             <FormField
               label="Phone Number"
               value={formData.phone}
+              required
               placeholder="Enter phone number"
               onChange={(value) =>
                 setFormData((prev) => ({
@@ -507,7 +822,7 @@ export default function ManagerStorePage() {
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => setEditOpen(false)}
+                onClick={() => setDialogOpen(false)}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E8E5DC] px-5 py-3 text-sm font-semibold text-[#26352B] transition hover:bg-[#FAF8F2] disabled:opacity-50"
               >
                 <X size={16} />
@@ -525,90 +840,83 @@ export default function ManagerStorePage() {
                   <Save size={16} />
                 )}
 
-                {saving ? "Saving Changes..." : "Save Changes"}
+                {saving
+                  ? "Saving..."
+                  : selectedStore
+                    ? "Save Changes"
+                    : "Create Store"}
               </button>
             </div>
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* DELETE CONFIRMATION */}
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-red-50">
+              <Trash2 className="h-6 w-6 text-red-600" />
+            </div>
+
+            <AlertDialogTitle className="text-lg font-bold text-[#1B4332]">
+              Delete Store?
+            </AlertDialogTitle>
+
+            <AlertDialogDescription className="leading-6">
+              Are you sure you want to delete{" "}
+              <span className="font-bold text-[#1B4332]">
+                {selectedStore?.storeName}
+              </span>
+              ? This action cannot be undone. Stores containing products
+              cannot be deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>
+              Cancel
+            </AlertDialogCancel>
+
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={(e) => {
+                e.preventDefault();
+                handleDeleteStore();
+              }}
+              className="bg-red-600 text-white hover:bg-red-700"
+            >
+              {deleting ? (
+                <Loader2 size={16} className="mr-2 animate-spin" />
+              ) : (
+                <Trash2 size={16} className="mr-2" />
+              )}
+              {deleting ? "Deleting..." : "Delete Store"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
-/* Information Card */
-function InfoCard({
+// STORE DETAIL
+function StoreDetail({
   icon,
-  title,
   value,
-  small = false,
 }: {
   icon: React.ReactNode;
-  title: string;
   value: string;
-  small?: boolean;
 }) {
   return (
-    <div className="rounded-2xl border border-[#E8E5DC] bg-white p-5 shadow-sm transition hover:border-[#A3B18A]">
-      <div className="flex items-start gap-4">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EAF0E5] text-[#1B4332]">
-          {icon}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <p className="text-sm text-[#747C70]">{title}</p>
-
-          <p
-            className={`mt-2 break-words font-bold text-[#1B4332] ${
-              small ? "text-xs" : "text-sm"
-            }`}
-          >
-            {value}
-          </p>
-        </div>
-      </div>
+    <div className="flex min-w-0 items-center gap-3">
+      <span className="shrink-0 text-[#8A9878]">{icon}</span>
+      <span className="truncate text-sm text-[#526052]">{value}</span>
     </div>
   );
 }
 
-/* Quick Action Card */
-function QuickAction({
-  icon,
-  title,
-  description,
-  href,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-  href: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className="group flex items-center justify-between gap-4 rounded-2xl border border-[#E8E5DC] bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-[#A3B18A] hover:shadow-md"
-    >
-      <div className="flex min-w-0 items-center gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EAF0E5] text-[#1B4332] transition group-hover:bg-[#1B4332] group-hover:text-white">
-          {icon}
-        </div>
-
-        <div className="min-w-0">
-          <h3 className="font-bold text-[#1B4332]">{title}</h3>
-          <p className="mt-1 text-sm leading-5 text-[#747C70]">
-            {description}
-          </p>
-        </div>
-      </div>
-
-      <ArrowRight
-        size={19}
-        className="shrink-0 text-[#8A9878] transition group-hover:translate-x-1 group-hover:text-[#1B4332]"
-      />
-    </Link>
-  );
-}
-
-/* Reusable Form Field */
+// FORM FIELD
 function FormField({
   label,
   value,

@@ -36,7 +36,7 @@ const categories = [
   "Vegetables",
 ];
 
-const units = ["kg", "gram", "piece", "liter", "ml", "pack", "dozen"];
+const units = ["kg", "gram", "piece", "liter", "ml", "pack", "dozen","box",];
 
 interface Product {
   _id: string;
