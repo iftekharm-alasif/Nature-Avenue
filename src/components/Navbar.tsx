@@ -29,11 +29,17 @@ const Navbar = () => {
   const { data: session, isPending } = authClient.useSession();
 
   const user = session?.user;
+  const userRole = (
+  user as typeof user & { role?: string }
+)?.role;
 
-  const navLinks = [
-    { name: "Home", href: "/" },
-    { name: "Shop", href: "/shop" },
-  ];
+const isCustomer = userRole === "customer";
+
+const navLinks = [
+  { name: "Home", href: "/" },
+  { name: "Shop", href: "/shop" },
+  ...(user ? [{ name: "Dashboard", href: "/dashboard" }] : []),
+];
 
   const isActive = (href: string) => pathname === href;
 
@@ -205,7 +211,7 @@ const Navbar = () => {
 
             {/* Cart */}
             {/* Cart - Only Logged In Users */}
-            {user && (
+            {isCustomer  && (
               <Link
                 href="/cart"
                 className="relative flex items-center gap-2 text-[#1B4332] transition hover:text-[#285C45]"
@@ -379,9 +385,9 @@ const Navbar = () => {
             </div>
 
             {/* Mobile Cart - Only Logged In Users */}
-            {user && (
-              <Link
-                href="/cart"
+{isCustomer && (
+  <Link
+    href="/cart"
                 onClick={() => setIsOpen(false)}
                 className="mt-4 flex items-center justify-center gap-2 py-3 text-sm font-semibold text-[#1B4332]"
               >

@@ -1,8 +1,8 @@
+
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import {
   ArrowLeft,
   ImagePlus,
@@ -12,59 +12,98 @@ import {
   Loader2,
   Tag,
   Boxes,
-  IndianRupee,
   CheckCircle2,
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const categories = [
-  "Fruits",
-  "Vegetables",
-  "Dairy",
-  "Meat & Fish",
   "Bakery",
   "Beverages",
+  "Beverages & Pantry",
+  "Dairy",
+  "Eggs",
+  "Fruits",
+  "Grains",
+  "Meat & Poultry",
+  "Seafood",
   "Snacks",
-  "Rice & Grains",
-  "Cooking Essentials",
-  "Others",
+  "Spices & Oils",
+  "Vegetables",
 ];
 
-const units = ["kg", "gram", "piece", "liter", "ml", "pack", "dozen"];
+const volumeCategories = [
+  "Beverages",
+  "Beverages & Pantry",
+  "Dairy",
+  "Spices & Oils",
+];
+
+const volumeUnits = ["100 ml", "250 ml", "500 ml", "1 L", "5 L"];
+
+const regularUnits = [
+  "kg",
+  "500 g",
+  "250 g",
+  "100 g",
+  "piece",
+  "pack",
+  "dozen",
+];
+
+const initialForm = {
+  name: "",
+  category: "",
+  price: "",
+  discount: "0",
+  unit: "kg",
+  availability: "true",
+  shortDescription: "",
+  description: "",
+};
+
+type Preview = {
+  id: string;
+  src: string;
+  type: "file" | "url";
+};
 
 export default function AddProductPage() {
   const router = useRouter();
+
   const [loading, setLoading] = useState(false);
+
   const [images, setImages] = useState<File[]>([]);
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [imageUrlInput, setImageUrlInput] = useState("");
-  const [previews, setPreviews] = useState<
-    { id: string; src: string; type: "file" | "url" }[]
-  >([]);
-useEffect(() => {
-  return () => {
-    previews.forEach((item) => {
-      if (item.type === "file" && item.src.startsWith("blob:")) {
-        URL.revokeObjectURL(item.src);
-      }
-    });
-  };
-}, [previews]);
+  const [previews, setPreviews] = useState<Preview[]>([]);
 
-  const [form, setForm] = useState({
-    name: "",
-    category: "",
-    price: "",
-    discount: "0",
-    unit: "kg",
-    stock: "",
-    shortDescription: "",
-    description: "",
-  });
+  const previewsRef = useRef<Preview[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [form, setForm] = useState(initialForm);
+
+  useEffect(() => {
+    previewsRef.current = previews;
+  }, [previews]);
+
+  useEffect(() => {
+    return () => {
+      previewsRef.current.forEach((item) => {
+        if (item.type === "file" && item.src.startsWith("blob:")) {
+          URL.revokeObjectURL(item.src);
+        }
+      });
+    };
+  }, []);
+
+  const availableUnits = volumeCategories.includes(form.category)
+    ? volumeUnits
+    : regularUnits;
 
   const discountPrice = useMemo(() => {
     const price = Number(form.price);
@@ -90,6 +129,15 @@ useEffect(() => {
     }));
   };
 
+  const handleCategoryChange = (category: string) => {
+    setForm((previous) => ({
+      ...previous,
+      category,
+      unit: volumeCategories.includes(category) ? "100 ml" : "kg",
+    }));
+  };
+
+  // Handle image uploads
   const handleImages = (files: FileList | null) => {
     if (!files) return;
 
@@ -114,16 +162,17 @@ useEffect(() => {
       return;
     }
 
-    const newImages = validFiles.map((file) => ({
+    const newImages: Preview[] = validFiles.map((file) => ({
       id: crypto.randomUUID(),
       src: URL.createObjectURL(file),
-      type: "file" as const,
+      type: "file",
     }));
 
-    setImages((prev) => [...prev, ...validFiles]);
-    setPreviews((prev) => [...prev, ...newImages]);
+    setImages((previous) => [...previous, ...validFiles]);
+    setPreviews((previous) => [...previous, ...newImages]);
   };
 
+  // Add image using URL
   const addImageUrl = () => {
     const value = imageUrlInput.trim();
 
@@ -144,10 +193,10 @@ useEffect(() => {
         throw new Error("Invalid URL");
       }
 
-      setImageUrls((prev) => [...prev, value]);
+      setImageUrls((previous) => [...previous, value]);
 
-      setPreviews((prev) => [
-        ...prev,
+      setPreviews((previous) => [
+        ...previous,
         {
           id: crypto.randomUUID(),
           src: value,
@@ -161,6 +210,7 @@ useEffect(() => {
     }
   };
 
+  // Remove image
   const removeImage = (id: string) => {
     const target = previews.find((item) => item.id === id);
 
@@ -171,7 +221,9 @@ useEffect(() => {
         .filter((item) => item.type === "file")
         .findIndex((item) => item.id === id);
 
-      setImages((prev) => prev.filter((_, index) => index !== fileIndex));
+      setImages((previous) =>
+        previous.filter((_, index) => index !== fileIndex),
+      );
 
       if (target.src.startsWith("blob:")) {
         URL.revokeObjectURL(target.src);
@@ -181,12 +233,39 @@ useEffect(() => {
         .filter((item) => item.type === "url")
         .findIndex((item) => item.id === id);
 
-      setImageUrls((prev) => prev.filter((_, index) => index !== urlIndex));
+      setImageUrls((previous) =>
+        previous.filter((_, index) => index !== urlIndex),
+      );
     }
 
-    setPreviews((prev) => prev.filter((item) => item.id !== id));
+    setPreviews((previous) =>
+      previous.filter((item) => item.id !== id),
+    );
   };
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+
+  // Reset form
+  const resetForm = () => {
+    previews.forEach((item) => {
+      if (item.type === "file" && item.src.startsWith("blob:")) {
+        URL.revokeObjectURL(item.src);
+      }
+    });
+
+    setForm({ ...initialForm });
+    setImages([]);
+    setImageUrls([]);
+    setImageUrlInput("");
+    setPreviews([]);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  // Submit product
+  const handleSubmit = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
     event.preventDefault();
 
     if (images.length + imageUrls.length === 0) {
@@ -198,20 +277,21 @@ useEffect(() => {
       toast.error("Maximum 5 images are allowed per product.");
       return;
     }
-    if (
-      !form.name.trim() ||
-      !form.category ||
-      !form.price ||
-      !form.stock ||
-      !form.shortDescription.trim()
-    ) {
-      toast.error("Please complete all required fields.");
-      return;
-    }
+
+if (
+  !form.name.trim() ||
+  !form.category ||
+  !form.price.trim() ||
+  Number.isNaN(Number(form.price)) ||
+  Number(form.price) <= 0 ||
+  !["true", "false"].includes(form.availability)
+) {
+  toast.error("Please enter valid product information");
+  return;
+}
 
     const price = Number(form.price);
     const discount = Number(form.discount);
-    const stock = Number(form.stock);
 
     if (
       !Number.isFinite(price) ||
@@ -219,8 +299,7 @@ useEffect(() => {
       !Number.isFinite(discount) ||
       discount < 0 ||
       discount > 100 ||
-      !Number.isInteger(stock) ||
-      stock < 0
+      !["true", "false"].includes(form.availability)
     ) {
       toast.error("Please enter valid product information.");
       return;
@@ -238,63 +317,72 @@ useEffect(() => {
 
       const formData = new FormData();
 
-      // Upload images from computer
+      // Computer images
       images.forEach((image) => {
         formData.append("images", image);
       });
 
-      // Add image URLs
+      // Image URLs
       imageUrls.forEach((url) => {
         formData.append("imageUrls", url);
       });
+
+      // Product information
       formData.append("name", form.name.trim());
       formData.append("category", form.category);
       formData.append("price", form.price);
       formData.append("discount", form.discount);
       formData.append("unit", form.unit);
-      formData.append("stock", form.stock);
-      formData.append("shortDescription", form.shortDescription.trim());
+
+      // Important: Backend expects "true" or "false"
+      formData.append("availability", form.availability);
+
+      formData.append(
+        "shortDescription",
+        form.shortDescription.trim(),
+      );
       formData.append("description", form.description.trim());
 
-const response = await fetch(`${API_URL}/manager/products`, {
-  method: "POST",
-  headers: {
-    Authorization: `Bearer ${token}`,
-  },
-  body: formData,
-});
+      const response = await fetch(`${API_URL}/manager/products`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      });
 
-const responseText = await response.text();
+      const responseText = await response.text();
 
-console.log("STATUS:", response.status);
-console.log("BACKEND RESPONSE:", responseText);
+      console.log("STATUS:", response.status);
+      console.log("BACKEND RESPONSE:", responseText);
 
-let result;
+      let result;
 
-try {
-  result = JSON.parse(responseText);
-} catch {
-  throw new Error("Backend returned an invalid response.");
-}
-
-if (!response.ok) {
-  throw new Error(result.message || "Failed to add product.");
-}
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        throw new Error("Backend returned an invalid response.");
+      }
 
       if (!response.ok) {
         throw new Error(result.message || "Failed to add product.");
       }
 
+      const addedProductName = form.name;
+
+      resetForm();
+
       toast.success("Product added successfully!", {
-        description: `${form.name} has been added to your store.`,
+        description: `${addedProductName} has been added to your store.`,
       });
 
-      router.push("/dashboard/manager/products");
       router.refresh();
     } catch (error) {
       toast.error("Unable to add product", {
         description:
-          error instanceof Error ? error.message : "Something went wrong.",
+          error instanceof Error
+            ? error.message
+            : "Something went wrong.",
       });
     } finally {
       setLoading(false);
@@ -304,6 +392,7 @@ if (!response.ok) {
   return (
     <div className="min-h-screen bg-[#FAF8F2] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl space-y-7">
+
         {/* Header */}
         <div>
           <Link
@@ -338,7 +427,6 @@ if (!response.ok) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Image Upload */}
 
           {/* Product Images */}
           <section className="rounded-2xl border border-[#E8E5DC] bg-white p-5 shadow-sm sm:p-7">
@@ -389,7 +477,7 @@ if (!response.ok) {
               </p>
             </div>
 
-            {/* Upload From Computer */}
+            {/* Computer Upload */}
             <label
               className={`flex min-h-44 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#D9DFD1] bg-[#FAF8F2] px-5 text-center transition hover:border-[#8A9878] hover:bg-[#F3F5EE] ${
                 previews.length >= 5 || loading
@@ -401,13 +489,16 @@ if (!response.ok) {
                 <Upload size={28} />
               </div>
 
-              <p className="font-bold text-[#1B4332]">Click to upload images</p>
+              <p className="font-bold text-[#1B4332]">
+                Click to upload images
+              </p>
 
               <p className="mt-2 text-xs text-[#8A9878]">
                 JPG, PNG or WEBP · Maximum 5MB per image
               </p>
 
               <input
+                ref={fileInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 multiple
@@ -464,7 +555,9 @@ if (!response.ok) {
                       </div>
 
                       <p className="truncate px-2 py-2 text-center text-xs text-[#8A9878]">
-                        {item.type === "file" ? "Uploaded Image" : "Image URL"}
+                        {item.type === "file"
+                          ? "Uploaded Image"
+                          : "Image URL"}
                       </p>
                     </div>
                   ))}
@@ -485,8 +578,11 @@ if (!response.ok) {
               <div className="rounded-xl bg-[#EAEDE3] p-3 text-[#1B4332]">
                 <PackagePlus size={21} />
               </div>
+
               <div>
-                <h2 className="font-bold text-[#1B4332]">Basic Information</h2>
+                <h2 className="font-bold text-[#1B4332]">
+                  Basic Information
+                </h2>
                 <p className="text-xs text-[#8A9878]">
                   Enter your product details.
                 </p>
@@ -494,31 +590,39 @@ if (!response.ok) {
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
+
+              {/* Product Name */}
               <div className="sm:col-span-2">
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
                   Product Name <span className="text-red-500">*</span>
                 </label>
+
                 <input
                   value={form.name}
                   onChange={(e) => updateField("name", e.target.value)}
                   placeholder="e.g. Fresh Organic Apples"
                   required
                   maxLength={100}
+                  disabled={loading}
                   className="w-full rounded-xl border border-[#E8E5DC] bg-[#FAF8F2] px-4 py-3 text-sm outline-none transition focus:border-[#8A9878] focus:ring-2 focus:ring-[#A3B18A]/20"
                 />
               </div>
 
+              {/* Category */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
                   Category <span className="text-red-500">*</span>
                 </label>
+
                 <select
                   value={form.category}
-                  onChange={(e) => updateField("category", e.target.value)}
+                  onChange={(e) => handleCategoryChange(e.target.value)}
                   required
+                  disabled={loading}
                   className="w-full rounded-xl border border-[#E8E5DC] bg-[#FAF8F2] px-4 py-3 text-sm outline-none focus:border-[#8A9878]"
                 >
                   <option value="">Select category</option>
+
                   {categories.map((category) => (
                     <option key={category} value={category}>
                       {category}
@@ -527,28 +631,40 @@ if (!response.ok) {
                 </select>
               </div>
 
+              {/* Unit */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
-                  Unit <span className="text-red-500">*</span>
+                  Selling Unit / Package Size{" "}
+                  <span className="text-red-500">*</span>
                 </label>
+
                 <select
                   value={form.unit}
                   onChange={(e) => updateField("unit", e.target.value)}
                   required
+                  disabled={loading}
                   className="w-full rounded-xl border border-[#E8E5DC] bg-[#FAF8F2] px-4 py-3 text-sm outline-none focus:border-[#8A9878]"
                 >
-                  {units.map((unit) => (
+                  {availableUnits.map((unit) => (
                     <option key={unit} value={unit}>
                       {unit}
                     </option>
                   ))}
                 </select>
+
+                <p className="mt-2 text-xs text-[#8A9878]">
+                  {volumeCategories.includes(form.category)
+                    ? "Choose the bottle or container size."
+                    : "Choose how this product will be sold."}
+                </p>
               </div>
 
+              {/* Short Description */}
               <div className="sm:col-span-2">
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
                   Short Description <span className="text-red-500">*</span>
                 </label>
+
                 <input
                   value={form.shortDescription}
                   onChange={(e) =>
@@ -557,55 +673,60 @@ if (!response.ok) {
                   placeholder="A short description for product cards..."
                   required
                   maxLength={180}
+                  disabled={loading}
                   className="w-full rounded-xl border border-[#E8E5DC] bg-[#FAF8F2] px-4 py-3 text-sm outline-none focus:border-[#8A9878]"
                 />
+
                 <p className="mt-1 text-right text-xs text-[#8A9878]">
                   {form.shortDescription.length}/180
                 </p>
               </div>
-
-              <div className="sm:col-span-2">
-                <label className="mb-2 block text-sm font-semibold text-[#26352B]">
-                  Full Description
-                </label>
-                <textarea
-                  value={form.description}
-                  onChange={(e) => updateField("description", e.target.value)}
-                  placeholder="Describe product quality, freshness and other details..."
-                  rows={4}
-                  maxLength={2000}
-                  className="w-full resize-none rounded-xl border border-[#E8E5DC] bg-[#FAF8F2] px-4 py-3 text-sm outline-none transition focus:border-[#8A9878]"
-                />
-              </div>
             </div>
           </section>
 
-          {/* Pricing and Inventory */}
+          {/* Pricing and Availability */}
           <section className="rounded-2xl border border-[#E8E5DC] bg-white p-5 shadow-sm sm:p-7">
             <div className="mb-6 flex items-center gap-3">
               <div className="rounded-xl bg-[#F8F1E4] p-3 text-[#A17C3D]">
                 <Boxes size={21} />
               </div>
+
               <div>
                 <h2 className="font-bold text-[#1B4332]">
-                  Pricing & Inventory
+                  Pricing & Availability
                 </h2>
                 <p className="text-xs text-[#8A9878]">
-                  Set product price, discount and available stock.
+                  Set product price, discount and availability.
                 </p>
               </div>
             </div>
 
+            <div className="mb-5 rounded-xl border border-[#D9E3D2] bg-[#F2F6EE] p-4">
+              <p className="text-sm font-semibold text-[#1B4332]">
+                Pricing information
+              </p>
+
+              <p className="mt-1 text-xs leading-5 text-[#788276]">
+                The price you enter is for one complete selling unit.
+                For example, if the selected unit is 500 ml, the price
+                will be for one 500 ml bottle.
+              </p>
+            </div>
+
             <div className="grid gap-5 sm:grid-cols-2">
+
+              {/* Regular Price */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
-                  Regular Price (৳) <span className="text-red-500">*</span>
+                  Regular Price (৳) per {form.unit}{" "}
+                  <span className="text-red-500">*</span>
                 </label>
+
                 <div className="relative">
-                  <IndianRupee
-                    size={17}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8A9878]"
-                  />
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 font-semibold text-[#8A9878]">
+                    ৳
+                  </span>
+
                   <input
                     type="number"
                     min="0.01"
@@ -614,56 +735,76 @@ if (!response.ok) {
                     onChange={(e) => updateField("price", e.target.value)}
                     placeholder="0.00"
                     required
+                    disabled={loading}
                     className="w-full rounded-xl border border-[#E8E5DC] bg-[#FAF8F2] py-3 pl-10 pr-4 text-sm outline-none focus:border-[#8A9878]"
                   />
                 </div>
               </div>
 
+              {/* Discount */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
                   Discount (%)
                 </label>
+
                 <div className="relative">
                   <Tag
                     size={17}
                     className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8A9878]"
                   />
+
                   <input
                     type="number"
                     min="0"
                     max="100"
+                    step="1"
                     value={form.discount}
-                    onChange={(e) => updateField("discount", e.target.value)}
+                    onChange={(e) =>
+                      updateField("discount", e.target.value)
+                    }
                     placeholder="0"
+                    disabled={loading}
                     className="w-full rounded-xl border border-[#E8E5DC] bg-[#FAF8F2] py-3 pl-10 pr-4 text-sm outline-none focus:border-[#8A9878]"
                   />
                 </div>
               </div>
 
+              {/* Availability */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
-                  Stock Quantity <span className="text-red-500">*</span>
+                  Product Availability{" "}
+                  <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.stock}
-                  onChange={(e) => updateField("stock", e.target.value)}
-                  placeholder="e.g. 100"
+
+                <select
+                  value={form.availability}
+                  onChange={(e) =>
+                    updateField("availability", e.target.value)
+                  }
                   required
+                  disabled={loading}
                   className="w-full rounded-xl border border-[#E8E5DC] bg-[#FAF8F2] px-4 py-3 text-sm outline-none focus:border-[#8A9878]"
-                />
+                >
+                  <option value="true">Yes - Available</option>
+                  <option value="false">No - Unavailable</option>
+                </select>
+
+                <p className="mt-2 text-xs text-[#8A9878]">
+                  Choose whether customers can purchase this product.
+                </p>
               </div>
 
+              {/* Discounted Price */}
               <div className="flex items-end">
                 <div className="w-full rounded-xl border border-[#D9E3D2] bg-[#F2F6EE] p-4">
                   <p className="text-xs font-medium text-[#788276]">
-                    Discounted Price
+                    Discounted Price per {form.unit}
                   </p>
+
                   <p className="mt-1 text-2xl font-bold text-[#1B4332]">
                     ৳{discountPrice.toFixed(2)}
                   </p>
+
                   <p className="mt-1 text-xs text-[#8A9878]">
                     Automatically calculated
                   </p>
@@ -678,7 +819,7 @@ if (!response.ok) {
               type="button"
               onClick={() => router.back()}
               disabled={loading}
-              className="rounded-xl border border-[#E8E5DC] bg-white px-7 py-3.5 text-sm font-semibold text-[#526052] transition hover:bg-[#F0F0E8]"
+              className="rounded-xl border border-[#E8E5DC] bg-white px-7 py-3.5 text-sm font-semibold text-[#526052] transition hover:bg-[#F0F0E8] disabled:opacity-50"
             >
               Cancel
             </button>

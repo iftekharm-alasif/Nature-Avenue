@@ -1,6 +1,7 @@
+
 "use client";
+
 import { useCart } from "@/contexts/CartContext";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -12,7 +13,6 @@ import {
   Star,
   Truck,
   ShieldCheck,
-  Package,
   CheckCircle2,
 } from "lucide-react";
 
@@ -27,7 +27,8 @@ interface Product {
   price: number;
   discountPrice: number | null;
   unit: string;
-  stock: number;
+  availability?: boolean;
+  stock?: number;
   shortDescription: string;
 }
 
@@ -38,11 +39,18 @@ export default function ProductDetailsClient({
 }) {
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState("description");
-  const { addToCart } = useCart();
-  const router = useRouter();
-  const hasDiscount = product.discount > 0 && product.discountPrice !== null;
 
-  const finalPrice = hasDiscount ? product.discountPrice! : product.price;
+  const { addToCart } = useCart();
+
+  // Legacy products without availability are treated as available.
+  const isAvailable = product.availability !== false;
+
+  const hasDiscount =
+    product.discount > 0 && product.discountPrice !== null;
+
+  const finalPrice = hasDiscount
+    ? product.discountPrice!
+    : product.price;
 
   const totalPrice = finalPrice * quantity;
 
@@ -76,7 +84,9 @@ export default function ProductDetailsClient({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="text-gray-400">No Image Available</div>
+                <div className="text-gray-400">
+                  No Image Available
+                </div>
               )}
             </div>
 
@@ -86,7 +96,7 @@ export default function ProductDetailsClient({
               </span>
             )}
 
-            {product.stock <= 0 && (
+            {!isAvailable && (
               <span className="absolute right-5 top-5 rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white">
                 Out of Stock
               </span>
@@ -116,7 +126,9 @@ export default function ProductDetailsClient({
 
               <span className="text-sm text-gray-600">
                 Sold by:{" "}
-                <strong className="text-[#1B4332]">{product.storeName}</strong>
+                <strong className="text-[#1B4332]">
+                  {product.storeName}
+                </strong>
               </span>
             </div>
 
@@ -150,13 +162,16 @@ export default function ProductDetailsClient({
               </p>
             </div>
 
-            {/* Stock */}
+            {/* Availability */}
             <div className="mt-6 flex items-center gap-2">
-              {product.stock > 0 ? (
+              {isAvailable ? (
                 <>
-                  <CheckCircle2 size={19} className="text-green-600" />
+                  <CheckCircle2
+                    size={19}
+                    className="text-green-600"
+                  />
                   <span className="text-sm font-medium text-green-700">
-                    In Stock ({product.stock} available)
+                    In Stock
                   </span>
                 </>
               ) : (
@@ -174,8 +189,10 @@ export default function ProductDetailsClient({
 
               <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#E8E5DC] bg-white">
                 <button
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  disabled={product.stock <= 0 || quantity <= 1}
+                  onClick={() =>
+                    setQuantity((q) => Math.max(1, q - 1))
+                  }
+                  disabled={!isAvailable || quantity <= 1}
                   className="flex h-12 w-12 items-center justify-center text-[#1B4332] transition hover:bg-[#A3B18A]/20 disabled:opacity-30"
                   aria-label="Decrease quantity"
                 >
@@ -188,9 +205,9 @@ export default function ProductDetailsClient({
 
                 <button
                   onClick={() =>
-                    setQuantity((q) => Math.min(product.stock, q + 1))
+                    setQuantity((q) => q + 1)
                   }
-                  disabled={product.stock <= 0 || quantity >= product.stock}
+                  disabled={!isAvailable}
                   className="flex h-12 w-12 items-center justify-center text-[#1B4332] transition hover:bg-[#A3B18A]/20 disabled:opacity-30"
                   aria-label="Increase quantity"
                 >
@@ -204,19 +221,17 @@ export default function ProductDetailsClient({
               <span className="text-sm font-medium text-[#26352B]">
                 Total Price
               </span>
+
               <span className="text-xl font-bold text-[#1B4332]">
                 ৳{totalPrice}
               </span>
             </div>
 
-            {/* Action Buttons - UI only */}
+            {/* Action Buttons */}
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button
-                disabled={product.stock <= 0}
-                onClick={() => {
-                  addToCart(product, quantity);
-                  
-                }}
+                disabled={!isAvailable}
+                onClick={() => addToCart(product, quantity)}
                 className="flex items-center justify-center gap-2 rounded-xl border-2 border-[#1B4332] py-4 font-semibold text-[#1B4332] transition hover:bg-[#1B4332] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ShoppingCart size={19} />
@@ -224,7 +239,7 @@ export default function ProductDetailsClient({
               </button>
 
               <button
-                disabled={product.stock <= 0}
+                disabled={!isAvailable}
                 onClick={() =>
                   alert("Checkout functionality will be connected soon!")
                 }
@@ -238,11 +253,16 @@ export default function ProductDetailsClient({
             {/* Benefits */}
             <div className="mt-9 grid grid-cols-1 gap-4 border-t border-[#E8E5DC] pt-7 sm:grid-cols-2">
               <div className="flex items-center gap-3">
-                <Truck className="shrink-0 text-[#A3B18A]" size={25} />
+                <Truck
+                  className="shrink-0 text-[#A3B18A]"
+                  size={25}
+                />
+
                 <div>
                   <p className="text-sm font-semibold text-[#26352B]">
                     Fast Delivery
                   </p>
+
                   <p className="text-xs text-gray-500">
                     Delivered to your doorstep
                   </p>
@@ -250,11 +270,16 @@ export default function ProductDetailsClient({
               </div>
 
               <div className="flex items-center gap-3">
-                <ShieldCheck className="shrink-0 text-[#A3B18A]" size={25} />
+                <ShieldCheck
+                  className="shrink-0 text-[#A3B18A]"
+                  size={25}
+                />
+
                 <div>
                   <p className="text-sm font-semibold text-[#26352B]">
                     Quality Products
                   </p>
+
                   <p className="text-xs text-gray-500">
                     Freshness you can trust
                   </p>
@@ -309,13 +334,19 @@ export default function ProductDetailsClient({
                   ["Store", product.storeName],
                   ["Unit", product.unit],
                   ["Rating", `${product.rating} / 5`],
-                  ["Available Stock", product.stock],
+                  [
+                    "Availability",
+                    isAvailable ? "In Stock" : "Out of Stock",
+                  ],
                 ].map(([label, value]) => (
                   <div
                     key={label}
                     className="flex justify-between gap-4 border-b border-[#E8E5DC] pb-3 text-sm"
                   >
-                    <span className="text-gray-500">{label}</span>
+                    <span className="text-gray-500">
+                      {label}
+                    </span>
+
                     <span className="font-semibold text-[#26352B]">
                       {value}
                     </span>

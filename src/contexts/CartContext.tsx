@@ -8,6 +8,8 @@ import {
   useState,
   ReactNode,
 } from "react";
+import { toast } from "sonner";
+import { authClient } from "@/lib/auth-client";
 
 export interface CartProduct {
   _id: string;
@@ -20,7 +22,8 @@ export interface CartProduct {
   price: number;
   discountPrice: number | null;
   unit: string;
-  stock: number;
+  availability?: boolean;
+  stock?: number;
   shortDescription: string;
 }
 
@@ -41,109 +44,180 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  const { data: session, isPending } = authClient.useSession();
+
+  const user = session?.user as
+    | (typeof session.user & {
+        role?: string;
+      })
+    | undefined;
+
+  const isCustomer = !isPending && user?.role === "customer";
+
+  const storageKey =
+    isCustomer && user?.id
+      ? `nature-avenue-cart-${user.id}`
+      : null;
+
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [cartOwner, setCartOwner] = useState<string | null>(null);
 
-  // Load cart from localStorage
+  // Load the logged-in customer's cart.
   useEffect(() => {
+    if (isPending) return;
+
+    setCartItems([]);
+    setIsLoaded(false);
+    setCartOwner(null);
+
+    localStorage.removeItem("nature-avenue-cart");
+
+    if (!storageKey) {
+      setIsLoaded(true);
+      return;
+    }
+
     try {
-      const savedCart = localStorage.getItem("nature-avenue-cart");
+      const savedCart = localStorage.getItem(storageKey);
 
       if (savedCart) {
-        setCartItems(JSON.parse(savedCart));
+        const parsedCart = JSON.parse(savedCart);
+
+        if (Array.isArray(parsedCart)) {
+          setCartItems(parsedCart);
+        }
       }
     } catch (error) {
-      console.error("Failed to load cart:", error);
+      console.error("Failed to load customer cart:", error);
+      localStorage.removeItem(storageKey);
     }
 
+    setCartOwner(storageKey);
     setIsLoaded(true);
-  }, []);
+  }, [isPending, storageKey]);
 
-  // Save cart to localStorage
+  // Save only to the current customer's cart.
   useEffect(() => {
-    if (isLoaded) {
-      localStorage.setItem(
-        "nature-avenue-cart",
-        JSON.stringify(cartItems)
-      );
+    if (
+      !isLoaded ||
+      !storageKey ||
+      cartOwner !== storageKey ||
+      !isCustomer
+    ) {
+      return;
     }
-  }, [cartItems, isLoaded]);
 
-  // Add product to cart
+    localStorage.setItem(storageKey, JSON.stringify(cartItems));
+  }, [cartItems, isLoaded, storageKey, cartOwner, isCustomer]);
+
+  // Add product.
   const addToCart = (product: CartProduct, quantity = 1) => {
-    if (product.stock <= 0 || quantity <= 0) return;
+    if (!isCustomer || !storageKey || cartOwner !== storageKey) {
+      toast.error("Only customers can add products to the cart.");
+      return;
+    }
 
-    setCartItems((previousItems) => {
-      const existingItem = previousItems.find(
-        (item) => item.product._id === product._id
-      );
+    // Legacy products without availability are treated as available.
+    if (product.availability === false) {
+      toast.error("This product is currently out of stock.");
+      return;
+    }
 
-      if (existingItem) {
-        return previousItems.map((item) =>
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      toast.error("Please select a valid quantity.");
+      return;
+    }
+
+    const existingItem = cartItems.find(
+      (item) => item.product._id === product._id,
+    );
+
+    if (existingItem) {
+      setCartItems((previousItems) =>
+        previousItems.map((item) =>
           item.product._id === product._id
             ? {
                 ...item,
                 product,
-                quantity: Math.min(
-                  item.quantity + quantity,
-                  product.stock
-                ),
+                quantity: item.quantity + quantity,
               }
-            : item
-        );
-      }
-
-      return [
+            : item,
+        ),
+      );
+    } else {
+      setCartItems((previousItems) => [
         ...previousItems,
         {
           product,
-          quantity: Math.min(quantity, product.stock),
+          quantity,
         },
-      ];
+      ]);
+    }
+
+    toast.success("Product added to cart!", {
+      description: `${product.name} has been added to your shopping cart.`,
+      duration: 2500,
     });
   };
 
-  // Remove product
+  // Remove product.
   const removeFromCart = (productId: string) => {
+    if (!isCustomer || !storageKey || cartOwner !== storageKey) return;
+
     setCartItems((previousItems) =>
       previousItems.filter(
-        (item) => item.product._id !== productId
-      )
+        (item) => item.product._id !== productId,
+      ),
     );
+
+    toast.success("Product removed from cart.");
   };
 
-  // Update quantity
+  // Update quantity.
   const updateQuantity = (productId: string, quantity: number) => {
+    if (!isCustomer || !storageKey || cartOwner !== storageKey) return;
+
+    if (!Number.isInteger(quantity) || quantity < 1) return;
+
     setCartItems((previousItems) =>
       previousItems.map((item) =>
         item.product._id === productId
           ? {
               ...item,
-              quantity: Math.max(
-                1,
-                Math.min(quantity, item.product.stock)
-              ),
+              quantity,
             }
-          : item
-      )
+          : item,
+      ),
     );
   };
 
-  // Clear cart
+  // Clear cart.
   const clearCart = () => {
+    if (!isCustomer || !storageKey || cartOwner !== storageKey) return;
+
     setCartItems([]);
+    localStorage.removeItem(storageKey);
+
+    toast.success("Your cart has been cleared.");
   };
 
-  // Total quantity of all products
-  const cartCount = cartItems.reduce(
-    (total, item) => total + item.quantity,
-    0
-  );
+  // Total quantity.
+  const cartCount =
+    isCustomer && cartOwner === storageKey
+      ? cartItems.reduce(
+          (total, item) => total + item.quantity,
+          0,
+        )
+      : 0;
+
+  const visibleCartItems =
+    isCustomer && cartOwner === storageKey ? cartItems : [];
 
   return (
     <CartContext.Provider
       value={{
-        cartItems,
+        cartItems: visibleCartItems,
         addToCart,
         removeFromCart,
         updateQuantity,

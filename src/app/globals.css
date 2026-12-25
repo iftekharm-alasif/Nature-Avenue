@@ -160,3 +160,46 @@
     font: inherit;
   }
 }
+
+/* Nature Avenue Sonner Toast */
+[data-sonner-toaster] {
+  --normal-bg: #FAF8F2;
+  --normal-text: #1B4332;
+  --normal-border: #E8E5DC;
+  font-family: var(--font-philosopher), sans-serif !important;
+}
+
+[data-sonner-toast] {
+  border-radius: 14px !important;
+  padding: 16px !important;
+  box-shadow: 0 8px 30px rgba(27, 67, 50, 0.12) !important;
+  border: 1px solid #E8E5DC !important;
+}
+
+[data-sonner-toast][data-type="success"] {
+  background: #FAF8F2 !important;
+  color: #1B4332 !important;
+  border-left: 4px solid #1B4332 !important;
+}
+
+[data-sonner-toast][data-type="error"] {
+  background: #FFF7F5 !important;
+  color: #9B3028 !important;
+  border-left: 4px solid #DC6258 !important;
+}
+
+[data-sonner-toast][data-type="warning"] {
+  background: #FFFCF2 !important;
+  color: #806020 !important;
+  border-left: 4px solid #C5A46D !important;
+}
+
+[data-sonner-toast] [data-title] {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+}
+
+[data-sonner-toast] [data-description] {
+  font-size: 13px !important;
+  color: #747C70 !important;
+}

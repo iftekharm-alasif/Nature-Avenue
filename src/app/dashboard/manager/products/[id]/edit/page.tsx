@@ -14,7 +14,6 @@ import {
   Tag,
   Boxes,
   Save,
-  IndianRupee,
   CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,16 +22,18 @@ import { authClient } from "@/lib/auth-client";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const categories = [
-  "Fruits",
-  "Vegetables",
-  "Dairy",
-  "Meat & Fish",
   "Bakery",
   "Beverages",
+  "Beverages & Pantry",
+  "Dairy",
+  "Eggs",
+  "Fruits",
+  "Grains",
+  "Meat & Poultry",
+  "Seafood",
   "Snacks",
-  "Rice & Grains",
-  "Cooking Essentials",
-  "Others",
+  "Spices & Oils",
+  "Vegetables",
 ];
 
 const units = ["kg", "gram", "piece", "liter", "ml", "pack", "dozen"];
@@ -47,7 +48,8 @@ interface Product {
   discount: number;
   discountPrice: number | null;
   unit: string;
-  stock: number;
+  availability?: boolean;
+  stock?: number;
   shortDescription: string;
   description?: string;
 }
@@ -78,7 +80,7 @@ export default function EditProductPage() {
     price: "",
     discount: "0",
     unit: "kg",
-    stock: "",
+    availability: "true",
     shortDescription: "",
     description: "",
   });
@@ -110,12 +112,12 @@ export default function EditProductPage() {
         }
 
         const product: Product = result.product;
-        const productImages =
-          product.images?.length
-            ? product.images
-            : product.image
-              ? [product.image]
-              : [];
+
+        const productImages = product.images?.length
+          ? product.images
+          : product.image
+            ? [product.image]
+            : [];
 
         setExistingImages(productImages);
 
@@ -133,7 +135,7 @@ export default function EditProductPage() {
           price: String(product.price ?? ""),
           discount: String(product.discount ?? 0),
           unit: product.unit || "kg",
-          stock: String(product.stock ?? ""),
+          availability: product.availability === false ? "false" : "true",
           shortDescription: product.shortDescription || "",
           description: product.description || "",
         });
@@ -157,6 +159,7 @@ export default function EditProductPage() {
     if (!files) return;
 
     const selectedFiles = Array.from(files);
+
     const validFiles = selectedFiles.filter((file) => {
       if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
         toast.error(`${file.name}: Only JPG, PNG and WEBP are allowed.`);
@@ -266,8 +269,7 @@ export default function EditProductPage() {
     if (
       !form.name.trim() ||
       !form.category ||
-      !form.price ||
-      form.stock === "" ||
+      !form.price.trim() ||
       !form.shortDescription.trim()
     ) {
       toast.error("Please complete all required fields.");
@@ -276,7 +278,6 @@ export default function EditProductPage() {
 
     const price = Number(form.price);
     const discount = Number(form.discount);
-    const stock = Number(form.stock);
 
     if (
       !Number.isFinite(price) ||
@@ -284,8 +285,7 @@ export default function EditProductPage() {
       !Number.isFinite(discount) ||
       discount < 0 ||
       discount > 100 ||
-      !Number.isInteger(stock) ||
-      stock < 0
+      !["true", "false"].includes(form.availability)
     ) {
       toast.error("Please enter valid product information.");
       return;
@@ -315,9 +315,14 @@ export default function EditProductPage() {
         formData.append("imageUrls", url);
       });
 
-      Object.entries(form).forEach(([key, value]) => {
-        formData.append(key, value);
-      });
+      formData.append("name", form.name.trim());
+      formData.append("category", form.category);
+      formData.append("price", String(price));
+      formData.append("discount", String(discount));
+      formData.append("unit", form.unit);
+      formData.append("availability", form.availability);
+      formData.append("shortDescription", form.shortDescription.trim());
+      formData.append("description", form.description.trim());
 
       const response = await fetch(
         `${API_URL}/manager/products/${productId}`,
@@ -373,7 +378,9 @@ export default function EditProductPage() {
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center gap-3 bg-[#FAF8F2]">
         <Loader2 size={35} className="animate-spin text-[#1B4332]" />
-        <p className="text-sm text-[#8A9878]">Loading product information...</p>
+        <p className="text-sm text-[#8A9878]">
+          Loading product information...
+        </p>
       </div>
     );
   }
@@ -381,7 +388,6 @@ export default function EditProductPage() {
   return (
     <div className="min-h-screen bg-[#FAF8F2] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl space-y-7">
-
         {/* Header */}
         <div>
           <Link
@@ -404,7 +410,7 @@ export default function EditProductPage() {
               </h1>
 
               <p className="mt-2 text-sm text-[#747C70]">
-                Update your product information and inventory.
+                Update your product information and availability.
               </p>
             </div>
 
@@ -416,7 +422,6 @@ export default function EditProductPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-
           {/* Product Images */}
           <section className="rounded-2xl border border-[#E8E5DC] bg-white p-5 shadow-sm sm:p-7">
             <div className="mb-5 flex items-center justify-between">
@@ -554,7 +559,9 @@ export default function EditProductPage() {
                 <PackagePlus size={21} />
               </div>
               <div>
-                <h2 className="font-bold text-[#1B4332]">Basic Information</h2>
+                <h2 className="font-bold text-[#1B4332]">
+                  Basic Information
+                </h2>
                 <p className="text-xs text-[#8A9878]">
                   Update your product details.
                 </p>
@@ -645,7 +652,7 @@ export default function EditProductPage() {
             </div>
           </section>
 
-          {/* Pricing & Inventory */}
+          {/* Pricing & Availability */}
           <section className="rounded-2xl border border-[#E8E5DC] bg-white p-5 shadow-sm sm:p-7">
             <div className="mb-6 flex items-center gap-3">
               <div className="rounded-xl bg-[#F8F1E4] p-3 text-[#A17C3D]">
@@ -653,10 +660,10 @@ export default function EditProductPage() {
               </div>
               <div>
                 <h2 className="font-bold text-[#1B4332]">
-                  Pricing & Inventory
+                  Pricing & Availability
                 </h2>
                 <p className="text-xs text-[#8A9878]">
-                  Update price, discount and available stock.
+                  Update product price, discount and availability.
                 </p>
               </div>
             </div>
@@ -667,10 +674,9 @@ export default function EditProductPage() {
                   Regular Price (৳) *
                 </label>
                 <div className="relative">
-                  <IndianRupee
-                    size={17}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8A9878]"
-                  />
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-[#8A9878]">
+                    ৳
+                  </span>
                   <input
                     type="number"
                     min="0.01"
@@ -696,6 +702,7 @@ export default function EditProductPage() {
                     type="number"
                     min="0"
                     max="100"
+                    step="1"
                     value={form.discount}
                     onChange={(e) => updateField("discount", e.target.value)}
                     className="w-full rounded-xl border border-[#E8E5DC] bg-[#FAF8F2] py-3 pl-10 pr-4 text-sm outline-none focus:border-[#8A9878]"
@@ -705,17 +712,19 @@ export default function EditProductPage() {
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#26352B]">
-                  Stock Quantity *
+                  Product Availability *
                 </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.stock}
-                  onChange={(e) => updateField("stock", e.target.value)}
+                <select
+                  value={form.availability}
+                  onChange={(e) =>
+                    updateField("availability", e.target.value)
+                  }
                   required
                   className="w-full rounded-xl border border-[#E8E5DC] bg-[#FAF8F2] px-4 py-3 text-sm outline-none focus:border-[#8A9878]"
-                />
+                >
+                  <option value="true">Yes - Available</option>
+                  <option value="false">No - Unavailable</option>
+                </select>
               </div>
 
               <div className="flex items-end">

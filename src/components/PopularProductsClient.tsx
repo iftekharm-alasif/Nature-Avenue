@@ -1,9 +1,8 @@
+
 "use client";
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { useCart } from "@/contexts/CartContext";
-import { useRouter } from "next/navigation";
 
 interface Product {
   _id: string;
@@ -16,7 +15,8 @@ interface Product {
   price: number;
   discountPrice: number | null;
   unit: string;
-  stock: number;
+  availability?: boolean;
+  stock?: number;
   shortDescription: string;
 }
 
@@ -28,6 +28,9 @@ export default function PopularProductsClient({
   const topProducts = [...products]
     .sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0))
     .slice(0, 10);
+
+  // Duplicate products for seamless infinite marquee.
+  const marqueeProducts = [...topProducts, ...topProducts];
 
   if (topProducts.length === 0) {
     return (
@@ -41,10 +44,6 @@ export default function PopularProductsClient({
       </div>
     );
   }
-const { addToCart } = useCart();
-const router = useRouter();
-  // Duplicate products for seamless infinite marquee
-  const marqueeProducts = [...topProducts, ...topProducts];
 
   return (
     <div className="relative overflow-hidden">
@@ -75,6 +74,9 @@ const router = useRouter();
             ? product.discountPrice
             : product.price;
 
+          // Legacy products without availability are treated as available.
+          const isAvailable = product.availability !== false;
+
           return (
             <div
               key={`${product._id}-${index}`}
@@ -100,7 +102,7 @@ const router = useRouter();
                   </span>
                 )}
 
-                {product.stock <= 0 && (
+                {!isAvailable && (
                   <span className="absolute right-3 top-3 rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white">
                     Out of Stock
                   </span>
@@ -144,34 +146,44 @@ const router = useRouter();
                   )}
                 </div>
 
-                {/* Stock */}
+                {/* Availability */}
                 <div className="mt-2 flex items-center justify-between text-sm">
                   <span className="text-gray-500">{product.unit}</span>
 
-                  {product.stock > 0 ? (
-                    <span className="text-green-700">
-                      In Stock ({product.stock})
+                  {isAvailable ? (
+                    <span className="font-medium text-green-700">
+                      In Stock
                     </span>
                   ) : (
-                    <span className="text-red-500">Out of Stock</span>
+                    <span className="font-medium text-red-500">
+                      Out of Stock
+                    </span>
                   )}
                 </div>
 
-                <Link
-                  href={`/products/${product._id}`}
-                  className={`mt-5 block w-full rounded-lg py-3 text-center font-medium text-white transition ${
-                    product.stock <= 0
-                      ? "pointer-events-none bg-gray-400"
-                      : "bg-[#1B4332] hover:bg-[#285C45]"
-                  }`}
-                >
-                  View Product
-                </Link>
+                {/* View Product */}
+                {isAvailable ? (
+                  <Link
+                    href={`/products/${product._id}`}
+                    className="mt-5 block w-full rounded-lg bg-[#1B4332] py-3 text-center font-medium text-white transition hover:bg-[#285C45]"
+                  >
+                    View Product
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="mt-5 w-full cursor-not-allowed rounded-lg bg-gray-400 py-3 text-center font-medium text-white"
+                  >
+                    Currently Unavailable
+                  </button>
+                )}
               </div>
             </div>
           );
         })}
       </motion.div>
+
       {/* View All Products */}
       <div className="mt-10 flex justify-center">
         <Link

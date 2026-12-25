@@ -32,7 +32,7 @@ import {
 const menus: Record<string, any[]> = {
   admin: [
     { label: "Overview", href: "/dashboard/admin", icon: LayoutDashboard },
-    { label: "Store Managers", href: "/dashboard/admin/managers", icon: Users },
+    { label: "Users", href: "/dashboard/admin/manage-users", icon: Users },
     { label: "Stores", href: "/dashboard/admin/stores", icon: Store },
     { label: "Products", href: "/dashboard/admin/products", icon: Package },
     { label: "Orders", href: "/dashboard/admin/orders", icon: ClipboardList },
@@ -54,7 +54,7 @@ const menus: Record<string, any[]> = {
     { label: "Shop", href: "/shop", icon: ShoppingBag },
     { label: "My Orders", href: "/dashboard/customer/orders", icon: ClipboardList },
     { label: "My Cart", href: "/cart", icon: ShoppingCart },
-    { label: "Profile", href: "/dashboard/customer/profile", icon: UserRound },
+    { label: "Profile", href: "/profile", icon: UserRound },
   ],
 };
 

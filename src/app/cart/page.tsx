@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import {
   ShoppingBag,
@@ -13,6 +14,17 @@ import {
   ShoppingCart,
 } from "lucide-react";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
 export default function CartPage() {
   const {
     cartItems,
@@ -20,6 +32,15 @@ export default function CartPage() {
     updateQuantity,
     clearCart,
   } = useCart();
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+
+  const [clearCartDialogOpen, setClearCartDialogOpen] =
+    useState(false);
 
   const subtotal = cartItems.reduce((total, item) => {
     const price =
@@ -30,6 +51,19 @@ export default function CartPage() {
 
   const deliveryCharge = cartItems.length > 0 ? 60 : 0;
   const total = subtotal + deliveryCharge;
+
+  const handleRemove = () => {
+    if (!selectedProduct) return;
+
+    removeFromCart(selectedProduct.id);
+    setDialogOpen(false);
+    setSelectedProduct(null);
+  };
+
+  const handleClearCart = () => {
+    clearCart();
+    setClearCartDialogOpen(false);
+  };
 
   if (cartItems.length === 0) {
     return (
@@ -182,7 +216,13 @@ export default function CartPage() {
 
                       <button
                         type="button"
-                        onClick={() => removeFromCart(product._id)}
+                        onClick={() => {
+                          setSelectedProduct({
+                            id: product._id,
+                            name: product.name,
+                          });
+                          setDialogOpen(true);
+                        }}
                         className="text-red-500 transition hover:text-red-700"
                         aria-label={`Remove ${product.name}`}
                         title="Remove product"
@@ -197,7 +237,7 @@ export default function CartPage() {
 
             <button
               type="button"
-              onClick={clearCart}
+              onClick={() => setClearCartDialogOpen(true)}
               className="text-sm font-semibold text-red-500 hover:text-red-700"
             >
               Clear Cart
@@ -249,6 +289,73 @@ export default function CartPage() {
           </aside>
         </div>
       </div>
+
+      {/* Remove Single Product Dialog */}
+      <AlertDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+      >
+        <AlertDialogContent className="border-[#E8E5DC] bg-[#FAF8F2]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-xl font-bold text-[#1B4332]">
+              Remove Product?
+            </AlertDialogTitle>
+
+            <AlertDialogDescription className="text-gray-600">
+              Are you sure you want to remove{" "}
+              <span className="font-semibold text-[#1B4332]">
+                {selectedProduct?.name}
+              </span>{" "}
+              from your shopping cart?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-[#E8E5DC] text-[#1B4332] hover:bg-[#EAF0E5]">
+              Cancel
+            </AlertDialogCancel>
+
+            <AlertDialogAction
+              onClick={handleRemove}
+              className="bg-red-600 text-white hover:bg-red-700"
+            >
+              Yes, Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Clear Cart Dialog */}
+      <AlertDialog
+        open={clearCartDialogOpen}
+        onOpenChange={setClearCartDialogOpen}
+      >
+        <AlertDialogContent className="border-[#E8E5DC] bg-[#FAF8F2]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-xl font-bold text-[#1B4332]">
+              Clear Entire Cart?
+            </AlertDialogTitle>
+
+            <AlertDialogDescription className="text-gray-600">
+              Are you sure you want to remove all products from your cart?
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-[#E8E5DC] text-[#1B4332] hover:bg-[#EAF0E5]">
+              Cancel
+            </AlertDialogCancel>
+
+            <AlertDialogAction
+              onClick={handleClearCart}
+              className="bg-red-600 text-white hover:bg-red-700"
+            >
+              Yes, Clear Cart
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }

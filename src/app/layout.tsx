@@ -7,6 +7,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { CartProvider } from "@/contexts/CartContext";
 import "./globals.css";
+import { Toaster } from "@/components/ui/sonner";
 
 const philosopher = Philosopher({
   subsets: ["latin"],
@@ -37,6 +38,7 @@ export default function RootLayout({
 
           <Footer />
         </CartProvider>
+        <Toaster position="top-right" richColors closeButton />
       </body>
     </html>
   );

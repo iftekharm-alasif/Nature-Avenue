@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -12,9 +12,11 @@ import {
   Trash2,
   Loader2,
   RefreshCw,
-  Boxes,
-  AlertTriangle,
   ShoppingBag,
+  Clock3,
+  CheckCircle2,
+  XCircle,
+  ShieldAlert,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
@@ -32,6 +34,8 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+type ApprovalStatus = "pending" | "approved" | "rejected";
+
 interface Product {
   _id: string;
   name: string;
@@ -42,10 +46,19 @@ interface Product {
   discount: number;
   discountPrice: number | null;
   unit: string;
-  stock: number;
+  availability?: boolean;
   shortDescription: string;
+  approvalStatus?: ApprovalStatus;
+  adminNote?: string;
   createdAt?: string;
 }
+
+const filters = [
+  { value: "all", label: "All Products" },
+  { value: "pending", label: "Pending Review" },
+  { value: "approved", label: "Approved" },
+  { value: "rejected", label: "Rejected" },
+];
 
 export default function ManagerProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -144,33 +157,40 @@ export default function ManagerProductsPage() {
     setDialogOpen(true);
   };
 
-  const filteredProducts = products.filter((product) => {
-    const matchesSearch =
-      product.name.toLowerCase().includes(search.toLowerCase()) ||
-      product.category.toLowerCase().includes(search.toLowerCase());
+  const getApprovalStatus = (product: Product): ApprovalStatus => {
+    return product.approvalStatus || "pending";
+  };
 
-    const matchesFilter =
-      filter === "all"
-        ? true
-        : filter === "available"
-          ? product.stock > 5
-          : filter === "low"
-            ? product.stock > 0 && product.stock <= 5
-            : product.stock === 0;
+  const filteredProducts = useMemo(() => {
+    return products.filter((product) => {
+      const keyword = search.toLowerCase();
 
-    return matchesSearch && matchesFilter;
-  });
+      const matchesSearch =
+        product.name.toLowerCase().includes(keyword) ||
+        product.category.toLowerCase().includes(keyword);
 
-  const availableCount = products.filter((p) => p.stock > 5).length;
-  const lowStockCount = products.filter(
-    (p) => p.stock > 0 && p.stock <= 5,
+      const matchesFilter =
+        filter === "all" || getApprovalStatus(product) === filter;
+
+      return matchesSearch && matchesFilter;
+    });
+  }, [products, search, filter]);
+
+  const pendingCount = products.filter(
+    (p) => getApprovalStatus(p) === "pending",
   ).length;
-  const outOfStockCount = products.filter((p) => p.stock === 0).length;
+
+  const approvedCount = products.filter(
+    (p) => getApprovalStatus(p) === "approved",
+  ).length;
+
+  const rejectedCount = products.filter(
+    (p) => getApprovalStatus(p) === "rejected",
+  ).length;
 
   return (
     <div className="min-h-screen bg-[#FAF8F2] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-7">
-
         {/* Header */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
@@ -184,7 +204,7 @@ export default function ManagerProductsPage() {
             </h1>
 
             <p className="mt-2 text-sm text-[#747C70]">
-              Manage all products available in your assigned store.
+              Manage your products and track their admin approval status.
             </p>
           </div>
 
@@ -192,9 +212,12 @@ export default function ManagerProductsPage() {
             <button
               onClick={fetchProducts}
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E8E5DC] bg-white px-4 py-3 text-sm font-semibold text-[#1B4332] transition hover:bg-[#F0F0E8]"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E8E5DC] bg-white px-4 py-3 text-sm font-semibold text-[#1B4332] transition hover:bg-[#F0F0E8] disabled:opacity-60"
             >
-              <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
+              <RefreshCw
+                size={17}
+                className={loading ? "animate-spin" : ""}
+              />
               Refresh
             </button>
 
@@ -215,22 +238,46 @@ export default function ManagerProductsPage() {
             value={products.length}
             icon={<ShoppingBag size={21} />}
           />
+
           <StatCard
-            title="Available"
-            value={availableCount}
-            icon={<Package size={21} />}
+            title="Pending Review"
+            value={pendingCount}
+            icon={<Clock3 size={21} />}
+            color="amber"
           />
+
           <StatCard
-            title="Low Stock"
-            value={lowStockCount}
-            icon={<AlertTriangle size={21} />}
+            title="Approved"
+            value={approvedCount}
+            icon={<CheckCircle2 size={21} />}
+            color="green"
           />
+
           <StatCard
-            title="Out of Stock"
-            value={outOfStockCount}
-            icon={<Boxes size={21} />}
+            title="Rejected"
+            value={rejectedCount}
+            icon={<XCircle size={21} />}
+            color="red"
           />
         </div>
+
+        {/* Approval Information */}
+        {pendingCount > 0 && (
+          <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+            <Clock3 className="mt-0.5 shrink-0 text-amber-700" size={21} />
+
+            <div>
+              <p className="font-semibold text-amber-900">
+                Products awaiting approval
+              </p>
+              <p className="mt-1 text-sm leading-6 text-amber-800">
+                You have {pendingCount} product(s) waiting for admin review.
+                These products will become available in the marketplace after
+                approval.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Product List */}
         <section className="overflow-hidden rounded-2xl border border-[#E8E5DC] bg-white shadow-sm">
@@ -251,6 +298,7 @@ export default function ManagerProductsPage() {
                     size={18}
                     className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8A9878]"
                   />
+
                   <input
                     type="text"
                     value={search}
@@ -265,10 +313,11 @@ export default function ManagerProductsPage() {
                   onChange={(e) => setFilter(e.target.value)}
                   className="rounded-xl border border-[#E8E5DC] bg-[#FAF8F2] px-4 py-2.5 text-sm text-[#26352B] outline-none focus:border-[#8A9878]"
                 >
-                  <option value="all">All Products</option>
-                  <option value="available">Available</option>
-                  <option value="low">Low Stock</option>
-                  <option value="out">Out of Stock</option>
+                  {filters.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -294,7 +343,7 @@ export default function ManagerProductsPage() {
               <p className="mt-2 max-w-sm text-sm text-[#8A9878]">
                 {products.length === 0
                   ? "Start adding grocery products to your store."
-                  : "Try changing your search keyword or filter."}
+                  : "Try changing your search keyword or approval filter."}
               </p>
 
               {products.length === 0 && (
@@ -317,8 +366,8 @@ export default function ManagerProductsPage() {
                       <th className="px-6 py-4">Product</th>
                       <th className="px-6 py-4">Category</th>
                       <th className="px-6 py-4">Price</th>
-                      <th className="px-6 py-4">Stock</th>
-                      <th className="px-6 py-4">Status</th>
+                      <th className="px-6 py-4">Availability</th>
+                      <th className="px-6 py-4">Approval Status</th>
                       <th className="px-6 py-4 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -331,27 +380,16 @@ export default function ManagerProductsPage() {
                       >
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#E8E5DC] bg-[#FAF8F2]">
-                              {product.image ? (
-                                <Image
-                                  src={product.image}
-                                  alt={product.name}
-                                  fill
-                                  sizes="56px"
-                                  className="object-cover"
-                                  unoptimized
-                                />
-                              ) : (
-                                <div className="flex h-full items-center justify-center text-[#A3B18A]">
-                                  <Package size={23} />
-                                </div>
-                              )}
-                            </div>
+                            <ProductImage
+                              src={product.image}
+                              name={product.name}
+                            />
 
                             <div className="min-w-0">
                               <p className="max-w-52 truncate font-bold text-[#1B4332]">
                                 {product.name}
                               </p>
+
                               <p className="mt-1 max-w-52 truncate text-xs text-[#8A9878]">
                                 {product.shortDescription}
                               </p>
@@ -367,24 +405,42 @@ export default function ManagerProductsPage() {
 
                         <td className="px-6 py-4">
                           <p className="font-bold text-[#1B4332]">
-                            ৳{Number(product.discountPrice ?? product.price).toFixed(2)}
+                            ৳{Number(
+                              product.discountPrice ?? product.price,
+                            ).toFixed(2)}
                           </p>
+
                           {product.discount > 0 && (
                             <p className="text-xs text-[#8A9878] line-through">
                               ৳{Number(product.price).toFixed(2)}
                             </p>
                           )}
+
                           <p className="text-xs text-[#8A9878]">
                             / {product.unit}
                           </p>
                         </td>
 
-                        <td className="px-6 py-4 font-semibold text-[#26352B]">
-                          {product.stock}
+                        <td className="px-6 py-4">
+                          <AvailabilityBadge
+                            available={product.availability !== false}
+                          />
                         </td>
 
                         <td className="px-6 py-4">
-                          <StockBadge stock={product.stock} />
+                          <ApprovalBadge
+                            status={getApprovalStatus(product)}
+                          />
+
+                          {getApprovalStatus(product) === "rejected" &&
+                            product.adminNote && (
+                              <p
+                                className="mt-2 max-w-48 text-xs leading-5 text-red-600"
+                                title={product.adminNote}
+                              >
+                                Reason: {product.adminNote}
+                              </p>
+                            )}
                         </td>
 
                         <td className="px-6 py-4">
@@ -421,32 +477,25 @@ export default function ManagerProductsPage() {
                     className="rounded-xl border border-[#E8E5DC] p-4"
                   >
                     <div className="flex gap-3">
-                      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-[#FAF8F2]">
-                        {product.image ? (
-                          <Image
-                            src={product.image}
-                            alt={product.name}
-                            fill
-                            sizes="80px"
-                            className="object-cover"
-                            unoptimized
-                          />
-                        ) : (
-                          <div className="flex h-full items-center justify-center text-[#A3B18A]">
-                            <Package size={25} />
-                          </div>
-                        )}
-                      </div>
+                      <ProductImage
+                        src={product.image}
+                        name={product.name}
+                        mobile
+                      />
 
                       <div className="min-w-0 flex-1">
                         <h3 className="truncate font-bold text-[#1B4332]">
                           {product.name}
                         </h3>
+
                         <p className="mt-1 text-xs text-[#8A9878]">
                           {product.category}
                         </p>
+
                         <p className="mt-2 font-bold text-[#1B4332]">
-                          ৳{Number(product.discountPrice ?? product.price).toFixed(2)}
+                          ৳{Number(
+                            product.discountPrice ?? product.price,
+                          ).toFixed(2)}
                           <span className="ml-1 text-xs font-normal text-[#8A9878]">
                             / {product.unit}
                           </span>
@@ -454,26 +503,47 @@ export default function ManagerProductsPage() {
                       </div>
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between border-t border-[#E8E5DC] pt-3">
-                      <div>
-                        <p className="text-xs text-[#8A9878]">Stock: {product.stock}</p>
-                        <StockBadge stock={product.stock} />
+                    <div className="mt-4 space-y-3 border-t border-[#E8E5DC] pt-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <AvailabilityBadge
+                          available={product.availability !== false}
+                        />
+
+                        <ApprovalBadge
+                          status={getApprovalStatus(product)}
+                        />
                       </div>
 
-                      <div className="flex gap-2">
+                      {getApprovalStatus(product) === "rejected" &&
+                        product.adminNote && (
+                          <div className="rounded-xl border border-red-100 bg-red-50 p-3">
+                            <div className="flex items-center gap-2 text-xs font-bold text-red-700">
+                              <ShieldAlert size={15} />
+                              Admin Feedback
+                            </div>
+
+                            <p className="mt-1 text-xs leading-5 text-red-600">
+                              {product.adminNote}
+                            </p>
+                          </div>
+                        )}
+
+                      <div className="flex justify-end gap-2">
                         <Link
                           href={`/dashboard/manager/products/${product._id}/edit`}
-                          className="rounded-lg border border-[#E8E5DC] p-2.5 text-[#1B4332]"
+                          className="inline-flex items-center gap-2 rounded-lg border border-[#E8E5DC] px-3 py-2 text-sm font-semibold text-[#1B4332]"
                         >
-                          <Pencil size={17} />
+                          <Pencil size={15} />
+                          Edit
                         </Link>
 
                         <button
                           type="button"
                           onClick={() => openDeleteDialog(product)}
-                          className="rounded-lg border border-red-100 p-2.5 text-red-600"
+                          className="inline-flex items-center gap-2 rounded-lg border border-red-100 px-3 py-2 text-sm font-semibold text-red-600"
                         >
-                          <Trash2 size={17} />
+                          <Trash2 size={15} />
+                          Delete
                         </button>
                       </div>
                     </div>
@@ -485,7 +555,7 @@ export default function ManagerProductsPage() {
         </section>
       </div>
 
-      {/* Shadcn Delete Confirmation Dialog */}
+      {/* Delete Confirmation */}
       <AlertDialog
         open={dialogOpen}
         onOpenChange={(open) => {
@@ -549,15 +619,57 @@ export default function ManagerProductsPage() {
   );
 }
 
+function ProductImage({
+  src,
+  name,
+  mobile = false,
+}: {
+  src?: string;
+  name: string;
+  mobile?: boolean;
+}) {
+  const size = mobile ? "h-20 w-20" : "h-14 w-14";
+
+  return (
+    <div
+      className={`relative ${size} shrink-0 overflow-hidden rounded-xl border border-[#E8E5DC] bg-[#FAF8F2]`}
+    >
+      {src ? (
+        <Image
+          src={src}
+          alt={name}
+          fill
+          sizes={mobile ? "80px" : "56px"}
+          className="object-cover"
+          unoptimized
+        />
+      ) : (
+        <div className="flex h-full items-center justify-center text-[#A3B18A]">
+          <Package size={mobile ? 25 : 23} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function StatCard({
   title,
   value,
   icon,
+  color = "default",
 }: {
   title: string;
   value: number;
   icon: React.ReactNode;
+  color?: "default" | "amber" | "green" | "red";
 }) {
+  const styles = {
+    default: "bg-[#EAEDE3] text-[#1B4332]",
+    amber: "bg-amber-50 text-amber-700",
+    green: "bg-green-50 text-green-700",
+    red: "bg-red-50 text-red-600",
+  };
+
   return (
     <div className="rounded-2xl border border-[#E8E5DC] bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between">
@@ -565,7 +677,8 @@ function StatCard({
           <p className="text-sm font-medium text-[#8A9878]">{title}</p>
           <p className="mt-2 text-3xl font-bold text-[#1B4332]">{value}</p>
         </div>
-        <div className="rounded-xl bg-[#EAEDE3] p-3 text-[#1B4332]">
+
+        <div className={`rounded-xl p-3 ${styles[color]}`}>
           {icon}
         </div>
       </div>
@@ -573,26 +686,47 @@ function StatCard({
   );
 }
 
-function StockBadge({ stock }: { stock: number }) {
-  if (stock === 0) {
-    return (
-      <span className="mt-1 inline-flex rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600">
-        Out of Stock
-      </span>
-    );
-  }
+function ApprovalBadge({ status }: { status: ApprovalStatus }) {
+  const config = {
+    pending: {
+      label: "Pending Review",
+      className: "bg-amber-50 text-amber-700 border-amber-200",
+      icon: <Clock3 size={13} />,
+    },
+    approved: {
+      label: "Approved",
+      className: "bg-green-50 text-green-700 border-green-200",
+      icon: <CheckCircle2 size={13} />,
+    },
+    rejected: {
+      label: "Rejected",
+      className: "bg-red-50 text-red-700 border-red-200",
+      icon: <XCircle size={13} />,
+    },
+  };
 
-  if (stock <= 5) {
-    return (
-      <span className="mt-1 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
-        Low Stock
-      </span>
-    );
-  }
+  const item = config[status];
 
   return (
-    <span className="mt-1 inline-flex rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
-      Available
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${item.className}`}
+    >
+      {item.icon}
+      {item.label}
+    </span>
+  );
+}
+
+function AvailabilityBadge({ available }: { available: boolean }) {
+  return available ? (
+    <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
+      <CheckCircle2 size={13} />
+      In Stock
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600">
+      <XCircle size={13} />
+      Out of Stock
     </span>
   );
 }
