@@ -1,25 +1,32 @@
 
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Philosopher } from "next/font/google";
 
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { CartProvider } from "@/contexts/CartContext";
-
 import "./globals.css";
+
+const philosopher = Philosopher({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-philosopher",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Nature Avenue",
-  description: "Freshness at your doorstep.",
+  description: "Fresh and natural grocery marketplace.",
 };
 
 export default function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode;
-}) {
+}>) {
   return (
-    <html lang="en">
+    <html lang="en" className={philosopher.variable}>
       <body>
         <CartProvider>
           <Suspense fallback={<div className="h-20" />}>

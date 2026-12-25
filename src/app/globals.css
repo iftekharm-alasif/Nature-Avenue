@@ -1,26 +1,162 @@
-@import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+
+  --font-sans: var(--font-philosopher);
+  --font-heading: var(--font-philosopher);
   --font-mono: var(--font-geist-mono);
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --background: #FAF8F2;
+  --foreground: #26352B;
+
+  --card: #FFFFFF;
+  --card-foreground: #26352B;
+
+  --popover: #FFFFFF;
+  --popover-foreground: #26352B;
+
+  --primary: #1B4332;
+  --primary-foreground: #FFFFFF;
+
+  --secondary: #A3B18A;
+  --secondary-foreground: #1B4332;
+
+  --muted: #F0F0E8;
+  --muted-foreground: #747C70;
+
+  --accent: #EAF0E5;
+  --accent-foreground: #1B4332;
+
+  --destructive: #DC2626;
+
+  --border: #E8E5DC;
+  --input: #E8E5DC;
+  --ring: #A3B18A;
+
+  --chart-1: #1B4332;
+  --chart-2: #A3B18A;
+  --chart-3: #C5A46D;
+  --chart-4: #588157;
+  --chart-5: #8A9878;
+
+  --radius: 0.625rem;
+
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #26352B;
+  --sidebar-primary: #1B4332;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #EAF0E5;
+  --sidebar-accent-foreground: #1B4332;
+  --sidebar-border: #E8E5DC;
+  --sidebar-ring: #A3B18A;
+}
+
+.dark {
+  --background: #17251D;
+  --foreground: #FAF8F2;
+
+  --card: #22352A;
+  --card-foreground: #FAF8F2;
+
+  --popover: #22352A;
+  --popover-foreground: #FAF8F2;
+
+  --primary: #A3B18A;
+  --primary-foreground: #17251D;
+
+  --secondary: #304638;
+  --secondary-foreground: #FAF8F2;
+
+  --muted: #304638;
+  --muted-foreground: #B8C2AE;
+
+  --accent: #304638;
+  --accent-foreground: #FAF8F2;
+
+  --destructive: #EF4444;
+
+  --border: #3A5041;
+  --input: #3A5041;
+  --ring: #A3B18A;
+
+  --sidebar: #1B2D22;
+  --sidebar-foreground: #FAF8F2;
+  --sidebar-primary: #A3B18A;
+  --sidebar-primary-foreground: #17251D;
+  --sidebar-accent: #304638;
+  --sidebar-accent-foreground: #FAF8F2;
+  --sidebar-border: #3A5041;
+  --sidebar-ring: #A3B18A;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  html {
+    font-family: var(--font-philosopher), sans-serif;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-philosopher), sans-serif;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
 }

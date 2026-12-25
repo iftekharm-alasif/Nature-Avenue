@@ -8,16 +8,17 @@ import { authClient } from "@/lib/auth-client";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [currentYear, setCurrentYear] = useState<number | null>(null);
 
-  useEffect(() => {
-    setCurrentYear(new Date().getFullYear());
-  }, []);
+  const [currentYear, setCurrentYear] = useState<number | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setCurrentYear(new Date().getFullYear());
+  }, []);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -41,8 +42,24 @@ export default function LoginPage() {
         return;
       }
 
-      // Login successful
-      router.replace("/");
+      // Fetch the latest authenticated user session
+      const { data: session, error: sessionError } =
+        await authClient.getSession();
+
+      if (sessionError || !session?.user) {
+        setError("Unable to retrieve your account information.");
+        return;
+      }
+
+      // Get user role
+      const user = session.user as typeof session.user & {
+        role?: string;
+      };
+
+      // Role-based dashboard redirect
+router.replace("/dashboard");
+router.refresh();
+
       router.refresh();
     } catch (err) {
       console.error("Login error:", err);
